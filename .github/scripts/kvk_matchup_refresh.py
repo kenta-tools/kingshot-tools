@@ -38,6 +38,26 @@ BOARD_LABELS = [("trial", "秘境の試練"), ("master", "マスター全体総�
 # 勝ち負けはステージで判定（score＝ステージ側のスコア、power＝ペット総力）。取れない人は「—（総力）」、総力も無ければ「—」
 PET_STAGE_BOARD = "forest_of_life"
 
+# 試練のステージ（2026-11-29ユーザー指示：相手の戦力を取るときにこれらも取る）。ペット用のforest_of_lifeはペット列に入っているので、残りの5つ。
+# 表示は参考用（勝敗の集計には含めない）。score の先頭の桁を除いた数の下1桁を枝番にして 78-2 の形で出す（stage_ofと同じ読み方）
+EXTRA_BOARDS = {"coliseum": "coliseum", "crystal_cave": "crystal", "knowledge_nexus": "nexus", "molten_fort": "molten", "radiant_spire": "radiant"}
+EXTRA_LABELS = [("coliseum", "Coliseum"), ("crystal", "Crystal Cave"), ("nexus", "Knowledge Nexus"), ("molten", "Molten Fort"), ("radiant", "Radiant Spire")]
+EXTRA_SHORTS = [s for s, _ in EXTRA_LABELS]
+
+
+def attach_stage_boards(people, kid_list):
+    """people（merge_and_rank後）の各人に、試練ステージ5つのスコアを p[short]={"score":..} で付ける"""
+    import time as _t
+    by_gid = {p["gid"]: p for p in people}
+    for kid in kid_list:
+        for board, short in EXTRA_BOARDS.items():
+            data = get(f"/kingdoms/{kid}/ranks", {"board": board, "limit": 100})
+            for row in (data.get("board", {}).get("rows", []) if data and data.get("ok") else []):
+                p = by_gid.get(row["governor_id"])
+                if p is not None:
+                    p[short] = {"score": row["score"]}
+            _t.sleep(0.3)
+
 
 def stage_of(score):
     """forest_of_life の score（例 20373）から先頭の桁（2）を除いた数（373）の、下1桁を枝番にした表記（37-3）。ペット試練だけの読み方"""
@@ -55,6 +75,8 @@ def pet_entry(power_entry, stage_score):
 def fmt_entry(entry, board=None):
     if not entry:
         return "—"
+    if board in EXTRA_SHORTS:
+        return stage_of(entry["score"]) if entry.get("score") is not None else "—"
     if board == "pet":
         st = stage_of(entry["score"]) if entry.get("score") is not None else "—"
         if entry.get("power") is None:
@@ -201,7 +223,9 @@ def sort_by_trial(people):
 
 def build_side(kid_list):
     raw = fetch_all(kid_list)
-    return sort_by_trial(merge_and_rank(raw, threshold=-1, threshold_board="mystic_trial"))
+    people = merge_and_rank(raw, threshold=-1, threshold_board="mystic_trial")
+    attach_stage_boards(people, kid_list)
+    return sort_by_trial(people)
 
 
 def esc(s):
@@ -245,7 +269,7 @@ def board_cell(our_entry, their_entry, cell_id, board=None):
 
 def person_json(p):
     data = {"name": p["name"], "tag": p["tag"]}
-    for short, _label in BOARD_LABELS:
+    for short, _label in BOARD_LABELS + EXTRA_LABELS:
         data[short] = dict(p[short]) if p.get(short) else None
     return data
 
@@ -262,7 +286,7 @@ def build_their_ranking_rows(their_people):
     rows = []
     for t in their_people:
         cells = []
-        for short, _label in BOARD_LABELS:
+        for short, _label in BOARD_LABELS + EXTRA_LABELS:
             v = t.get(short)
             cells.append(f'<td class="cmp">{fmt_entry(v, short)}</td>')
         rows.append(
@@ -287,6 +311,9 @@ def build_rows(our_people, their_people):
             cells.append(cell_html)
             if winner in ("a", "b"):
                 board_wins[winner] += 1
+        for short, _label in EXTRA_LABELS:  # 参考表示（勝敗に含めない）
+            cell_html, _w = board_cell(o.get(short), t.get(short) if t else None, f"cmp-{i}-{short}", short)
+            cells.append(cell_html)
         if board_wins["a"] > board_wins["b"]:
             result_cls, result_label = "result-our", "うちの勝ち"
             our_wins += 1
@@ -367,7 +394,7 @@ HEAD = """<!DOCTYPE html>
   .stat.their .n{ color:var(--their); }
   .table-wrap{ overflow:auto; max-height:75vh; border:1px solid var(--border); border-radius:12px; box-shadow:var(--shadow); background:var(--surface); }
   table{ width:100%; border-collapse:collapse; }
-  .layout-main table{ min-width:860px; }
+  .layout-main table{ min-width:1200px; }
   .layout-flex{ display:flex; gap:20px; align-items:flex-start; }
   .layout-main{ flex:1 1 auto; min-width:0; }
   .layout-side{ flex:0 0 300px; }
@@ -474,6 +501,11 @@ BODY = """<body>
         <th>秘境の試練</th>
         <th>マスター全体総力</th>
         <th>ペット試練<br>（総力）</th>
+        <th>Coliseum<br>（参考）</th>
+        <th>Crystal Cave<br>（参考）</th>
+        <th>Knowledge Nexus<br>（参考）</th>
+        <th>Molten Fort<br>（参考）</th>
+        <th>Radiant Spire<br>（参考）</th>
         <th>勝敗</th>
         <th>相手</th>
       </tr>
@@ -495,6 +527,11 @@ BODY = """<body>
         <th>試練</th>
         <th>総力</th>
         <th>ペット試練<br>（総力）</th>
+        <th>Coliseum</th>
+        <th>Crystal Cave</th>
+        <th>Knowledge Nexus</th>
+        <th>Molten Fort</th>
+        <th>Radiant Spire</th>
       </tr>
       </thead>
       <tbody>
@@ -525,6 +562,7 @@ SCRIPT_TEMPLATE = """<script>
 const OUR = __OUR_JSON__;
 const THEIR = __THEIR_JSON__;
 const BOARD_SHORTS = ["trial", "master", "pet"];
+const EXTRA_SHORTS = ["coliseum", "crystal", "nexus", "molten", "radiant"]; // 参考表示（勝敗に含めない）
 
 function abbreviate(n, board) {
   if (board === "trial") return n.toLocaleString(); // 秘境の試練はK/Mに省略しない
@@ -539,6 +577,7 @@ function stageOf(score) { // forest_of_life の score（例 20373）の先頭の
 }
 function fmtEntry(e, board) {
   if (!e) return "—";
+  if (EXTRA_SHORTS.includes(board)) return e.score != null ? stageOf(e.score) : "—";
   if (board === "pet") { // ペット用の試練のステージを主に、ペット総力は括弧書き
     const st = e.score != null ? stageOf(e.score) : "—";
     return e.power != null ? st + "（" + abbreviate(e.power, board) + "）" : st;
@@ -571,6 +610,14 @@ function recalcRow(i) {
     const cls = winner === "a" ? "win-our" : winner === "b" ? "win-their" : winner === "tie" ? "win-tie" : "win-na";
     cell.className = "cmp " + cls;
     cell.innerHTML = `<span class="our-v">${ov}</span><span class="vs">vs</span><span class="their-v">${tv}</span>`;
+  });
+  EXTRA_SHORTS.forEach(short => {
+    const winner = compareBoard(o[short], them ? them[short] : null);
+    const cell = document.getElementById("cmp-" + i + "-" + short);
+    if (!cell) return;
+    const cls = winner === "a" ? "win-our" : winner === "b" ? "win-their" : winner === "tie" ? "win-tie" : "win-na";
+    cell.className = "cmp " + cls;
+    cell.innerHTML = `<span class="our-v">${fmtEntry(o[short], short)}</span><span class="vs">vs</span><span class="their-v">${fmtEntry(them ? them[short] : null, short)}</span>`;
   });
   const resultCell = document.getElementById("result-" + i);
   let cls, label;
