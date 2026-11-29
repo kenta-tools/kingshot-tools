@@ -302,6 +302,24 @@ def build_their_ranking_rows(their_people):
     return "\n".join(rows)
 
 
+def build_combined_rows(our_people, their_people):
+    """うち・相手を合算し、秘境の試練のスコアが多い順に並べた全体ランキング（2026-11-29ユーザー指示）。どちら側かが分かる印を付ける"""
+    allp = [("our", p) for p in our_people] + [("their", p) for p in their_people]
+    allp.sort(key=lambda sp: -(sp[1]["trial"]["score"] if sp[1].get("trial") else -1))
+    rows = []
+    for i, (side, t) in enumerate(allp, start=1):
+        cells = "".join(f'<td class="cmp">{fmt_entry(t.get(short), short)}</td>' for short, _label in ROW_ORDER)
+        badge = '<span class="side-badge our">うち</span>' if side == "our" else '<span class="side-badge their">相手</span>'
+        rows.append(
+            f'<tr class="side-{side}">'
+            f'<td class="num rankcell">{i}</td>'
+            f'<td>{badge}<span class="tag{" their-tag" if side == "their" else ""}">{esc(t["tag"])}</span> {esc(t["name"])}</td>'
+            f'{cells}'
+            f'</tr>'
+        )
+    return "\n".join(rows)
+
+
 def build_rows(our_people, their_people):
     rows = []
     our_wins = their_wins = 0
@@ -432,6 +450,9 @@ HEAD = """<!DOCTYPE html>
   td.cmp{ font-family:"JetBrains Mono", ui-monospace, monospace; font-size:0.78rem; }
   td.cmp .our-v{ color:var(--our); font-weight:700; }
   td.cmp .their-v{ color:var(--their); font-weight:700; }
+  .side-badge{ display:inline-block; font-size:0.66rem; font-weight:700; padding:1px 6px; border-radius:6px; margin-right:4px; }
+  .side-badge.our{ background:color-mix(in srgb, var(--our) 15%, var(--surface)); color:var(--our); }
+  .side-badge.their{ background:color-mix(in srgb, var(--their) 15%, var(--surface)); color:var(--their); }
   td.cmp .vs{ display:none; }
   td.cmp .our-v, td.cmp .their-v{ display:block; line-height:1.5; }
   td.cmp.win-our .our-v{ text-decoration: underline; }
@@ -521,13 +542,13 @@ BODY = """<body>
       </div>
     </div>
     <div class="layout-side">
-      <div class="side-title">📊 うち（鯖{our_kids}）の全体ランキング（上位{our_count}人）</div>
+      <div class="side-title">📊 うち＋{opponent_label} 合算ランキング（秘境の試練の多い順・{combined_count}人）</div>
       <div class="table-wrap">
       <table>
       <thead>
       <tr>
         <th class="num">順位</th>
-        <th>うち</th>
+        <th>鯖／名前</th>
         <th>総合</th>
         <th>ペット<br>試練（総力）</th>
         <th>マスター総力</th>
@@ -539,31 +560,7 @@ BODY = """<body>
       </tr>
       </thead>
       <tbody>
-{our_ranking_rows}
-      </tbody>
-      </table>
-      </div>
-    </div>
-    <div class="layout-side">
-      <div class="side-title">📊 {opponent_label}の全体ランキング（上位{their_count}人）</div>
-      <div class="table-wrap">
-      <table>
-      <thead>
-      <tr>
-        <th class="num">順位</th>
-        <th>{opponent_label}</th>
-        <th>総合</th>
-        <th>ペット<br>試練（総力）</th>
-        <th>マスター総力</th>
-        <th>試練総合</th>
-        <th>闘技場</th>
-        <th>宝石</th>
-        <th>領主装備</th>
-        <th>研究</th>
-      </tr>
-      </thead>
-      <tbody>
-{their_ranking_rows}
+{combined_rows}
       </tbody>
       </table>
       </div>
@@ -966,7 +963,7 @@ def refresh_one(snapshot_path):
         opponent_kids=",".join(str(k) for k in opponent_kids),
         our_wins=our_wins, their_wins=their_wins, matched=matched, max_rows=max_rows,
         rows=rows, fetched_at=datetime.now(timezone(timedelta(hours=9))).strftime("%Y-%m-%d %H:%M"), prompt_text=esc(prompt_text),
-        script_block=script_block, their_ranking_rows=their_ranking_rows, their_count=len(their_people), our_ranking_rows=build_their_ranking_rows(our_people), our_count=len(our_people),
+        script_block=script_block, their_ranking_rows=their_ranking_rows, their_count=len(their_people), combined_rows=build_combined_rows(our_people, their_people), combined_count=len(our_people) + len(their_people),
     )
 
     out_path = REPO_ROOT / "kvk-matchup" / filename
