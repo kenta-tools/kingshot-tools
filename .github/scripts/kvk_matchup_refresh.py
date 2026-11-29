@@ -38,8 +38,8 @@ BOARD_LABELS = [("trial", "秘境の試練"), ("master", "マスター全体総�
 # 勝ち負けはステージで判定（score＝ステージ側のスコア、power＝ペット総力）。取れない人は「—（総力）」、総力も無ければ「—」
 PET_STAGE_BOARD = "forest_of_life"
 
-# 突合せ表の項目の並び（上から。2026-11-29ユーザー指示）。1組を1ブロックにして縦に並べる。勝敗の集計は従来の trial・master・pet の3つだけ
-ROW_ORDER = [("coliseum", "闘技場"), ("pet", "ペット（試練＋総力）"), ("crystal", "宝石"), ("nexus", "研究"), ("molten", "領主装備"), ("trial", "総合（試練合計）"), ("radiant", "Radiant Spire（参考）"), ("master", "マスター全体総力")]
+# 項目の並び（左から。2026-11-29ユーザー指示：闘技場・ペット・宝石・研究・領主装備・総合）。勝敗の集計は従来の trial・master・pet の3つだけ
+ROW_ORDER = [("coliseum", "闘技場"), ("pet", "ペット<br>試練（総力）"), ("crystal", "宝石"), ("nexus", "研究"), ("molten", "領主装備"), ("trial", "総合<br>（試練合計）"), ("radiant", "Radiant Spire<br>（参考）"), ("master", "マスター<br>全体総力")]
 
 # 試練のステージ（2026-11-29ユーザー指示：相手の戦力を取るときにこれらも取る）。ペット用のforest_of_lifeはペット列に入っているので、残りの5つ。
 # 表示は参考用（勝敗の集計には含めない）。score の先頭の桁を除いた数の下1桁を枝番にして 78-2 の形で出す（stage_ofと同じ読み方）
@@ -289,7 +289,7 @@ def build_their_ranking_rows(their_people):
     rows = []
     for t in their_people:
         cells = []
-        for short, _label in BOARD_LABELS + EXTRA_LABELS:
+        for short, _label in ROW_ORDER:
             v = t.get(short)
             cells.append(f'<td class="cmp">{fmt_entry(v, short)}</td>')
         rows.append(
@@ -327,15 +327,15 @@ def build_rows(our_people, their_people):
             result_cls, result_label = "result-tie", "互角"
         result_html = f'<td class="result {result_cls}" id="result-{i}">{result_label}<br><span class="score-sub">{board_wins["a"]}-{board_wins["b"]}</span></td>'
         opp_select = f'<select class="opp-select" id="opp-{i}" data-idx="{i}">{opponent_options(their_people, i if t else None)}</select>'
-        head = (
-            f'<tr class="pair-head">'
+        rows.append(
+            f'<tr>'
             f'<td class="num rankcell">{i + 1}</td>'
-            f'<td class="pair-our"><span class="tag">{esc(o["tag"])}</span> {esc(o["name"])}<span class="entry-badge" id="entry-{i}"></span><span class="entry-link" id="elink-{i}"></span></td>'
+            f'<td><span class="tag">{esc(o["tag"])}</span> {esc(o["name"])}<span class="entry-badge" id="entry-{i}"></span><span class="entry-link" id="elink-{i}"></span></td>'
+            f'{"".join(cells[k] for k, _l in ROW_ORDER)}'
+            f'{result_html}'
             f'<td>{opp_select}</td>'
             f'</tr>'
         )
-        body = f'<tr class="pair-row"><td></td><td class="row-label">勝敗</td>{result_html}</tr>' + "".join(f'<tr class="pair-row"><td></td><td class="row-label">{label}</td>{cells[short]}</tr>' for short, label in ROW_ORDER)
-        rows.append(f'<tbody class="pair">{head}{body}</tbody>')
     return "\n".join(rows), our_wins, their_wins, len(our_people)
 
 
@@ -397,18 +397,13 @@ HEAD = """<!DOCTYPE html>
   .stat.their .n{ color:var(--their); }
   .table-wrap{ overflow:auto; max-height:75vh; border:1px solid var(--border); border-radius:12px; box-shadow:var(--shadow); background:var(--surface); }
   table{ width:100%; border-collapse:collapse; }
-  tbody.pair tr.pair-head td{ background:var(--surface-2); border-top:2px solid var(--border); }
-  tbody.pair tr.pair-head td.pair-our{ text-align:left; font-weight:600; }
-  tbody.pair td.row-label{ text-align:left; color:var(--ink-dim); font-size:0.78rem; }
-  .layout-main table{ min-width:0; }
-  tbody.pair .opp-select{ max-width:170px; }
-  tbody.pair td{ padding:6px 6px; white-space:normal; }
-  .layout-flex{ display:flex; gap:20px; align-items:flex-start; }
+  .layout-main table{ min-width:1100px; }
+  .layout-flex{ display:flex; flex-direction:column; gap:20px; align-items:stretch; }
   .layout-main{ flex:1 1 auto; min-width:0; }
-  .layout-side{ flex:0 0 300px; }
+  .layout-side{ flex:0 0 auto; width:100%; }
   .side-title{ font-family:"Rajdhani","Yu Gothic UI",sans-serif; font-weight:600; font-size:0.85rem; color:var(--ink-dim); margin:0 0 10px; }
-  .layout-side .table-wrap{ max-height:75vh; }
-  .layout-side table{ min-width:0; }
+  .layout-side .table-wrap{ max-height:70vh; }
+  .layout-side table{ min-width:900px; }
   .layout-side thead th{ font-size:0.62rem; padding:7px 4px; }
   .layout-side tbody td{ padding:5px 4px; font-size:0.72rem; }
   .layout-side td.rankcell{ font-size:0.72rem; }
@@ -505,8 +500,17 @@ BODY = """<body>
       <thead>
       <tr>
         <th class="num">順位</th>
-        <th>うち／項目</th>
-        <th>相手／うち vs 相手</th>
+        <th>うち</th>
+        <th>闘技場</th>
+        <th>ペット<br>試練（総力）</th>
+        <th>宝石</th>
+        <th>研究</th>
+        <th>領主装備</th>
+        <th>総合<br>（試練合計）</th>
+        <th>Radiant Spire<br>（参考）</th>
+        <th>マスター<br>全体総力</th>
+        <th>勝敗</th>
+        <th>相手</th>
       </tr>
       </thead>
       <tbody>
@@ -523,14 +527,14 @@ BODY = """<body>
       <tr>
         <th class="num">順位</th>
         <th>{opponent_label}</th>
-        <th>試練</th>
-        <th>総力</th>
-        <th>ペット試練<br>（総力）</th>
-        <th>Coliseum</th>
-        <th>Crystal Cave</th>
-        <th>Knowledge Nexus</th>
-        <th>Molten Fort</th>
+        <th>闘技場</th>
+        <th>ペット<br>試練（総力）</th>
+        <th>宝石</th>
+        <th>研究</th>
+        <th>領主装備</th>
+        <th>総合<br></th>
         <th>Radiant Spire</th>
+        <th>マスター総力</th>
       </tr>
       </thead>
       <tbody>
