@@ -32,7 +32,7 @@ BOARD_KEYS = {"mystic_trial": "trial", "master_power": "master", "pet_power": "p
 
 # 試練のステージ5つ（2026-11-29ユーザー指示：相手の戦力と同じく、炎龍・聖剣リーグのランキングにも出す）。順位・総合順位の計算には使わず、表示だけ
 EXTRA_BOARDS = {"coliseum": "coliseum", "crystal_cave": "crystal", "knowledge_nexus": "nexus", "molten_fort": "molten", "radiant_spire": "radiant"}
-EXTRA_LABELS = [("coliseum", "闘技場"), ("crystal", "宝石"), ("nexus", "研究"), ("molten", "領主装備"), ("radiant", "Radiant")]
+EXTRA_LABELS = [("coliseum", "闘技場"), ("crystal", "宝石"), ("nexus", "研究"), ("molten", "領主装備"), ("radiant", "試練総合")]
 EXTRA_SHORTS = [s for s, _ in EXTRA_LABELS]
 
 
@@ -469,7 +469,7 @@ BODY = """<body>
       <th class="num">宝石<br>ステージ</th>
       <th class="num">研究<br>ステージ</th>
       <th class="num">領主装備<br>ステージ</th>
-      <th class="num">Radiant<br>ステージ</th>
+      <th class="num">試練総合<br>ステージ</th>
     </tr>
     </thead>
     <tbody>
