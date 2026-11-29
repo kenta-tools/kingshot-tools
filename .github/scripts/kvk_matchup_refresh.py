@@ -38,6 +38,9 @@ BOARD_LABELS = [("trial", "秘境の試練"), ("master", "マスター全体総�
 # 勝ち負けはステージで判定（score＝ステージ側のスコア、power＝ペット総力）。取れない人は「—（総力）」、総力も無ければ「—」
 PET_STAGE_BOARD = "forest_of_life"
 
+# 突合せ表の項目の並び（上から。2026-11-29ユーザー指示）。1組を1ブロックにして縦に並べる。勝敗の集計は従来の trial・master・pet の3つだけ
+ROW_ORDER = [("coliseum", "闘技場"), ("pet", "ペット（試練＋総力）"), ("crystal", "宝石"), ("nexus", "研究"), ("molten", "領主装備"), ("trial", "総合（試練合計）"), ("radiant", "Radiant Spire（参考）"), ("master", "マスター全体総力")]
+
 # 試練のステージ（2026-11-29ユーザー指示：相手の戦力を取るときにこれらも取る）。ペット用のforest_of_lifeはペット列に入っているので、残りの5つ。
 # 表示は参考用（勝敗の集計には含めない）。score の先頭の桁を除いた数の下1桁を枝番にして 78-2 の形で出す（stage_ofと同じ読み方）
 EXTRA_BOARDS = {"coliseum": "coliseum", "crystal_cave": "crystal", "knowledge_nexus": "nexus", "molten_fort": "molten", "radiant_spire": "radiant"}
@@ -304,16 +307,16 @@ def build_rows(our_people, their_people):
     our_wins = their_wins = 0
     for i, o in enumerate(our_people):
         t = their_people[i] if i < len(their_people) else None
-        cells = []
+        cells = {}
         board_wins = {"a": 0, "b": 0}
         for short, _label in BOARD_LABELS:
             cell_html, winner = board_cell(o.get(short), t.get(short) if t else None, f"cmp-{i}-{short}", short)
-            cells.append(cell_html)
+            cells[short] = cell_html
             if winner in ("a", "b"):
                 board_wins[winner] += 1
         for short, _label in EXTRA_LABELS:  # 参考表示（勝敗に含めない）
             cell_html, _w = board_cell(o.get(short), t.get(short) if t else None, f"cmp-{i}-{short}", short)
-            cells.append(cell_html)
+            cells[short] = cell_html
         if board_wins["a"] > board_wins["b"]:
             result_cls, result_label = "result-our", "うちの勝ち"
             our_wins += 1
@@ -324,15 +327,15 @@ def build_rows(our_people, their_people):
             result_cls, result_label = "result-tie", "互角"
         result_html = f'<td class="result {result_cls}" id="result-{i}">{result_label}<br><span class="score-sub">{board_wins["a"]}-{board_wins["b"]}</span></td>'
         opp_select = f'<select class="opp-select" id="opp-{i}" data-idx="{i}">{opponent_options(their_people, i if t else None)}</select>'
-        rows.append(
-            f'<tr>'
+        head = (
+            f'<tr class="pair-head">'
             f'<td class="num rankcell">{i + 1}</td>'
-            f'<td><span class="tag">{esc(o["tag"])}</span> {esc(o["name"])}<span class="entry-badge" id="entry-{i}"></span><span class="entry-link" id="elink-{i}"></span></td>'
-            f'{"".join(cells)}'
-            f'{result_html}'
+            f'<td class="pair-our"><span class="tag">{esc(o["tag"])}</span> {esc(o["name"])}<span class="entry-badge" id="entry-{i}"></span><span class="entry-link" id="elink-{i}"></span></td>'
             f'<td>{opp_select}</td>'
             f'</tr>'
         )
+        body = f'<tr class="pair-row"><td></td><td class="row-label">勝敗</td>{result_html}</tr>' + "".join(f'<tr class="pair-row"><td></td><td class="row-label">{label}</td>{cells[short]}</tr>' for short, label in ROW_ORDER)
+        rows.append(f'<tbody class="pair">{head}{body}</tbody>')
     return "\n".join(rows), our_wins, their_wins, len(our_people)
 
 
@@ -394,7 +397,12 @@ HEAD = """<!DOCTYPE html>
   .stat.their .n{ color:var(--their); }
   .table-wrap{ overflow:auto; max-height:75vh; border:1px solid var(--border); border-radius:12px; box-shadow:var(--shadow); background:var(--surface); }
   table{ width:100%; border-collapse:collapse; }
-  .layout-main table{ min-width:1200px; }
+  tbody.pair tr.pair-head td{ background:var(--surface-2); border-top:2px solid var(--border); }
+  tbody.pair tr.pair-head td.pair-our{ text-align:left; font-weight:600; }
+  tbody.pair td.row-label{ text-align:left; color:var(--ink-dim); font-size:0.78rem; }
+  .layout-main table{ min-width:0; }
+  tbody.pair .opp-select{ max-width:170px; }
+  tbody.pair td{ padding:6px 6px; white-space:normal; }
   .layout-flex{ display:flex; gap:20px; align-items:flex-start; }
   .layout-main{ flex:1 1 auto; min-width:0; }
   .layout-side{ flex:0 0 300px; }
@@ -497,17 +505,8 @@ BODY = """<body>
       <thead>
       <tr>
         <th class="num">順位</th>
-        <th>うち</th>
-        <th>秘境の試練</th>
-        <th>マスター全体総力</th>
-        <th>ペット試練<br>（総力）</th>
-        <th>Coliseum<br>（参考）</th>
-        <th>Crystal Cave<br>（参考）</th>
-        <th>Knowledge Nexus<br>（参考）</th>
-        <th>Molten Fort<br>（参考）</th>
-        <th>Radiant Spire<br>（参考）</th>
-        <th>勝敗</th>
-        <th>相手</th>
+        <th>うち／項目</th>
+        <th>相手／うち vs 相手</th>
       </tr>
       </thead>
       <tbody>
