@@ -29,6 +29,36 @@ from datetime import date, datetime, timezone, timedelta
 API_KEY = os.getenv("MIGHTPULSE_API_KEY")
 BASE_URL = "https://api.mightpulse.com/v1"
 BOARD_KEYS = {"mystic_trial": "trial", "master_power": "master", "pet_power": "pet"}
+
+# 試練のステージ5つ（2026-11-29ユーザー指示：相手の戦力と同じく、炎龍・聖剣リーグのランキングにも出す）。順位・総合順位の計算には使わず、表示だけ
+EXTRA_BOARDS = {"coliseum": "coliseum", "crystal_cave": "crystal", "knowledge_nexus": "nexus", "molten_fort": "molten", "radiant_spire": "radiant"}
+EXTRA_LABELS = [("coliseum", "闘技場"), ("crystal", "宝石"), ("nexus", "研究"), ("molten", "領主装備"), ("radiant", "Radiant")]
+EXTRA_SHORTS = [s for s, _ in EXTRA_LABELS]
+
+
+def stage_text(entry):
+    """score（例 10782）の先頭の桁を除いた数（782）の下1桁を枝番にして 78-2 と表す"""
+    if not entry or entry.get("score") is None:
+        return None
+    t = str(int(entry["score"]))
+    n = int(t[1:]) if len(t) > 1 else int(t)
+    return f"{n // 10}-{n % 10}"
+
+
+def stage_cells(p):
+    return "".join('<td class="num na">—</td>' if stage_text(p.get(s)) is None else f'<td class="num">{stage_text(p.get(s))}</td>' for s in EXTRA_SHORTS)
+
+
+def stage_blocks(p):
+    out = []
+    for s, label in EXTRA_LABELS:
+        v = stage_text(p.get(s))
+        out.append(f'<div class="stat-block na">{label}<br><b>—</b></div>' if v is None else f'<div class="stat-block">{label}<br><b>{v}</b></div>')
+    return "".join(out)
+
+
+def stage_line(p):
+    return " ".join(f"{label}{stage_text(p.get(s)) or '—'}" for s, label in EXTRA_LABELS)
 MY_KID = 816
 
 REPO_ROOT = Path(__file__).resolve().parent.parent.parent
@@ -84,10 +114,10 @@ def fetch_all(kid_list):
     truncated = []
     for kid in kid_list:
         raw[kid] = {}
-        for board in BOARD_KEYS:
+        for board in list(BOARD_KEYS) + list(EXTRA_BOARDS):
             data = get(f"/kingdoms/{kid}/ranks", {"board": board, "limit": 100})
             rows = data.get("board", {}).get("rows", []) if data and data.get("ok") else []
-            if len(rows) == 100:
+            if len(rows) == 100 and board in BOARD_KEYS:
                 truncated.append((kid, board))
             raw[kid][board] = rows
             time.sleep(1.15)  # 1キー60回/分の制限（429）に収まる間隔
@@ -105,6 +135,13 @@ def merge_and_rank(raw, threshold, threshold_board="mystic_trial"):
                 if gid not in people:
                     people[gid] = {"name": row["nick_name"], "tag": row.get("alliance_abbr") or "なし", "kid": row["kid"]}
                 people[gid][short] = {"score": row["score"]}
+
+    for kid, boards in raw.items():
+        for board_key, short in EXTRA_BOARDS.items():
+            for row in boards.get(board_key, []):
+                _p = people.get(row["governor_id"])
+                if _p is not None:
+                    _p[short] = {"score": row["score"]}
 
     threshold_key = BOARD_KEYS[threshold_board]
     qualifying = {gid: p for gid, p in people.items() if threshold_key in p and p[threshold_key]["score"] > threshold}
@@ -136,6 +173,8 @@ def rank_people(people_by_gid):
             total += rank
             if gid in ranks[short]:
                 best = rank if best is None else min(best, rank)
+        for _xs in EXTRA_SHORTS:
+            r[_xs] = p.get(_xs)
         r["total"] = total
         r["best"] = best if best is not None else total
         results.append(r)
@@ -212,6 +251,7 @@ def build_fragments(people, alliance_list):
             f'{metric_cell(p["trial_rank"], p["trial"])}'
             f'{metric_cell(p["master_rank"], p["master"], compact=True)}'
             f'{metric_cell(p["pet_rank"], p["pet"], compact=True)}'
+            f'{stage_cells(p)}'
             f'</tr>'
         )
 
@@ -232,7 +272,9 @@ def build_fragments(people, alliance_list):
             f'{metric_stat_block("試練", p["trial_rank"], p["trial"])}'
             f'{metric_stat_block("マスター", p["master_rank"], p["master"], compact=True)}'
             f'{metric_stat_block("ペット", p["pet_rank"], p["pet"], compact=True)}'
-            f'</div></div>'
+            f'</div>'
+            f'<div class="p-stats">{stage_blocks(p)}</div>'
+            f'</div>'
         )
 
     alliance_cards = []
@@ -247,7 +289,8 @@ def build_fragments(people, alliance_list):
             stats = (
                 f'{metric_m_stats("試練", m["trial_rank"], m["trial"])}<br>'
                 f'{metric_m_stats("マスター", m["master_rank"], m["master"], compact=True)}<br>'
-                f'{metric_m_stats("ペット", m["pet_rank"], m["pet"], compact=True)}'
+                f'{metric_m_stats("ペット", m["pet_rank"], m["pet"], compact=True)}<br>'
+                f'{stage_line(m)}'
             )
             body_rows.append(
                 f'<div class="m-row"><span class="m-rank">{m["rank"]}</span>'
@@ -422,6 +465,11 @@ BODY = """<body>
       <th class="num">マスター<br>総合力</th>
       <th class="num">ペット<br>順位</th>
       <th class="num">ペット<br>総合力</th>
+      <th class="num">闘技場<br>ステージ</th>
+      <th class="num">宝石<br>ステージ</th>
+      <th class="num">研究<br>ステージ</th>
+      <th class="num">領主装備<br>ステージ</th>
+      <th class="num">Radiant<br>ステージ</th>
     </tr>
     </thead>
     <tbody>
@@ -558,6 +606,10 @@ def do_scores_only(block_id, kid_list, roster):
                 current.setdefault(gid, {})[short] = {"score": row["score"]}
                 if row.get("nick_name"):
                     latest_name[gid] = row["nick_name"]
+    for kid, boards in raw.items():
+        for board_key, short in EXTRA_BOARDS.items():
+            for row in boards.get(board_key, []):
+                current.setdefault(row["governor_id"], {})[short] = {"score": row["score"]}
 
     # 名前だけは毎回、IDで今の名前に直す（同盟タグ・鯖番号は名簿のまま）。変わったら名簿ファイルにも書き戻す
     renamed = 0
