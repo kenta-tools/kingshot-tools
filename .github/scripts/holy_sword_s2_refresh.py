@@ -32,7 +32,7 @@ BOARD_KEYS = {"mystic_trial": "trial", "master_power": "master", "pet_power": "p
 
 # 試練のステージ5つ（2026-11-29ユーザー指示：相手の戦力と同じく、炎龍・聖剣リーグのランキングにも出す）。順位・総合順位の計算には使わず、表示だけ
 EXTRA_BOARDS = {"coliseum": "coliseum", "crystal_cave": "crystal", "knowledge_nexus": "nexus", "molten_fort": "molten", "radiant_spire": "radiant"}
-EXTRA_LABELS = [("coliseum", "闘技場"), ("crystal", "宝石"), ("nexus", "研究"), ("molten", "領主装備"), ("radiant", "試練総合")]
+EXTRA_LABELS = [("radiant", "試練総合"), ("coliseum", "闘技場"), ("crystal", "宝石"), ("molten", "領主装備"), ("nexus", "研究")]
 EXTRA_SHORTS = [s for s, _ in EXTRA_LABELS]
 
 
@@ -249,8 +249,8 @@ def build_fragments(people, alliance_list):
             f'<td class="num">{p["a_rank"]}</td>'
             f'<td>{name_html}</td>'
             f'{metric_cell(p["trial_rank"], p["trial"])}'
-            f'{metric_cell(p["master_rank"], p["master"], compact=True)}'
             f'{metric_cell(p["pet_rank"], p["pet"], compact=True)}'
+            f'{metric_cell(p["master_rank"], p["master"], compact=True)}'
             f'{stage_cells(p)}'
             f'</tr>'
         )
@@ -270,8 +270,8 @@ def build_fragments(people, alliance_list):
             f'<div class="p-subline"><span>鯖{p["kid"]}</span><span>同盟順位{p["a_rank"]}</span></div></div>'
             f'<div class="p-stats">'
             f'{metric_stat_block("試練", p["trial_rank"], p["trial"])}'
-            f'{metric_stat_block("マスター", p["master_rank"], p["master"], compact=True)}'
             f'{metric_stat_block("ペット", p["pet_rank"], p["pet"], compact=True)}'
+            f'{metric_stat_block("マスター", p["master_rank"], p["master"], compact=True)}'
             f'</div>'
             f'<div class="p-stats">{stage_blocks(p)}</div>'
             f'</div>'
@@ -288,8 +288,8 @@ def build_fragments(people, alliance_list):
         for m in members:
             stats = (
                 f'{metric_m_stats("試練", m["trial_rank"], m["trial"])}<br>'
-                f'{metric_m_stats("マスター", m["master_rank"], m["master"], compact=True)}<br>'
                 f'{metric_m_stats("ペット", m["pet_rank"], m["pet"], compact=True)}<br>'
+                f'{metric_m_stats("マスター", m["master_rank"], m["master"], compact=True)}<br>'
                 f'{stage_line(m)}'
             )
             body_rows.append(
@@ -461,15 +461,15 @@ BODY = """<body>
       <th>名前</th>
       <th class="num">試練<br>順位</th>
       <th class="num">試練<br>ステージ数</th>
-      <th class="num">マスター<br>順位</th>
-      <th class="num">マスター<br>総合力</th>
       <th class="num">ペット<br>順位</th>
       <th class="num">ペット<br>総合力</th>
+      <th class="num">マスター<br>順位</th>
+      <th class="num">マスター<br>総合力</th>
+      <th class="num">試練総合<br>ステージ</th>
       <th class="num">闘技場<br>ステージ</th>
       <th class="num">宝石<br>ステージ</th>
-      <th class="num">研究<br>ステージ</th>
       <th class="num">領主装備<br>ステージ</th>
-      <th class="num">試練総合<br>ステージ</th>
+      <th class="num">研究<br>ステージ</th>
     </tr>
     </thead>
     <tbody>
