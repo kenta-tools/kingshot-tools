@@ -307,12 +307,15 @@ def build_combined_rows(our_people, their_people):
     allp = [("our", p) for p in our_people] + [("their", p) for p in their_people]
     allp.sort(key=lambda sp: -(sp[1]["trial"]["score"] if sp[1].get("trial") else -1))
     rows = []
+    side_rank = {"our": 0, "their": 0}
     for i, (side, t) in enumerate(allp, start=1):
+        side_rank[side] += 1
         cells = "".join(f'<td class="cmp">{fmt_entry(t.get(short), short)}</td>' for short, _label in ROW_ORDER)
         badge = '<span class="side-badge our">うち</span>' if side == "our" else '<span class="side-badge their">相手</span>'
         rows.append(
             f'<tr class="side-{side}">'
             f'<td class="num rankcell">{i}</td>'
+            f'<td class="num">{side_rank[side]}</td>'
             f'<td>{badge}<span class="tag{" their-tag" if side == "their" else ""}">{esc(t["tag"])}</span> {esc(t["name"])}</td>'
             f'{cells}'
             f'</tr>'
@@ -547,7 +550,8 @@ BODY = """<body>
       <table>
       <thead>
       <tr>
-        <th class="num">順位</th>
+        <th class="num">全体<br>順位</th>
+        <th class="num">鯖内<br>順位</th>
         <th>鯖／名前</th>
         <th>総合</th>
         <th>ペット<br>試練（総力）</th>
