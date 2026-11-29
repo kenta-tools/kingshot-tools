@@ -39,12 +39,12 @@ BOARD_LABELS = [("trial", "秘境の試練"), ("master", "マスター全体総�
 PET_STAGE_BOARD = "forest_of_life"
 
 # 項目の並び（左から。2026-11-29ユーザー指示：闘技場・ペット・宝石・研究・領主装備・総合）。勝敗の集計は従来の trial・master・pet の3つだけ
-ROW_ORDER = [("coliseum", "闘技場"), ("pet", "ペット<br>試練（総力）"), ("crystal", "宝石"), ("nexus", "研究"), ("molten", "領主装備"), ("trial", "総合<br>（試練合計）"), ("radiant", "Radiant Spire<br>（参考）"), ("master", "マスター<br>全体総力")]
+ROW_ORDER = [("trial", "総合<br>（秘境の試練）"), ("pet", "ペット<br>試練（総力）"), ("master", "マスター<br>全体総力"), ("radiant", "試練総合"), ("coliseum", "闘技場"), ("crystal", "宝石"), ("molten", "領主装備"), ("nexus", "研究")]
 
 # 試練のステージ（2026-11-29ユーザー指示：相手の戦力を取るときにこれらも取る）。ペット用のforest_of_lifeはペット列に入っているので、残りの5つ。
 # 表示は参考用（勝敗の集計には含めない）。score の先頭の桁を除いた数の下1桁を枝番にして 78-2 の形で出す（stage_ofと同じ読み方）
 EXTRA_BOARDS = {"coliseum": "coliseum", "crystal_cave": "crystal", "knowledge_nexus": "nexus", "molten_fort": "molten", "radiant_spire": "radiant"}
-EXTRA_LABELS = [("coliseum", "Coliseum"), ("crystal", "Crystal Cave"), ("nexus", "Knowledge Nexus"), ("molten", "Molten Fort"), ("radiant", "Radiant Spire")]
+EXTRA_LABELS = [("coliseum", "Coliseum"), ("crystal", "Crystal Cave"), ("nexus", "Knowledge Nexus"), ("molten", "Molten Fort"), ("radiant", "試練総合")]
 EXTRA_SHORTS = [s for s, _ in EXTRA_LABELS]
 
 
@@ -397,7 +397,7 @@ HEAD = """<!DOCTYPE html>
   .stat.their .n{ color:var(--their); }
   .table-wrap{ overflow:auto; max-height:75vh; border:1px solid var(--border); border-radius:12px; box-shadow:var(--shadow); background:var(--surface); }
   table{ width:100%; border-collapse:collapse; }
-  .layout-main table{ min-width:1100px; }
+  .layout-main table{ min-width:900px; }
   .layout-flex{ display:flex; flex-direction:column; gap:20px; align-items:stretch; }
   .layout-main{ flex:1 1 auto; min-width:0; }
   .layout-side{ flex:0 0 auto; width:100%; }
@@ -432,7 +432,8 @@ HEAD = """<!DOCTYPE html>
   td.cmp{ font-family:"JetBrains Mono", ui-monospace, monospace; font-size:0.78rem; }
   td.cmp .our-v{ color:var(--our); font-weight:700; }
   td.cmp .their-v{ color:var(--their); font-weight:700; }
-  td.cmp .vs{ color:var(--ink-faint); font-size:0.68rem; margin:0 4px; }
+  td.cmp .vs{ display:none; }
+  td.cmp .our-v, td.cmp .their-v{ display:block; line-height:1.5; }
   td.cmp.win-our .our-v{ text-decoration: underline; }
   td.cmp.win-their .their-v{ text-decoration: underline; }
   td.result{ font-weight:700; font-size:0.78rem; }
@@ -501,20 +502,44 @@ BODY = """<body>
       <tr>
         <th class="num">順位</th>
         <th>うち</th>
-        <th>闘技場</th>
+        <th>総合<br>（秘境の試練）</th>
         <th>ペット<br>試練（総力）</th>
-        <th>宝石</th>
-        <th>研究</th>
-        <th>領主装備</th>
-        <th>総合<br>（試練合計）</th>
-        <th>Radiant Spire<br>（参考）</th>
         <th>マスター<br>全体総力</th>
+        <th>試練総合</th>
+        <th>闘技場</th>
+        <th>宝石</th>
+        <th>領主装備</th>
+        <th>研究</th>
         <th>勝敗</th>
         <th>相手</th>
       </tr>
       </thead>
       <tbody>
 {rows}
+      </tbody>
+      </table>
+      </div>
+    </div>
+    <div class="layout-side">
+      <div class="side-title">📊 うち（鯖{our_kids}）の全体ランキング（上位{our_count}人）</div>
+      <div class="table-wrap">
+      <table>
+      <thead>
+      <tr>
+        <th class="num">順位</th>
+        <th>うち</th>
+        <th>総合</th>
+        <th>ペット<br>試練（総力）</th>
+        <th>マスター総力</th>
+        <th>試練総合</th>
+        <th>闘技場</th>
+        <th>宝石</th>
+        <th>領主装備</th>
+        <th>研究</th>
+      </tr>
+      </thead>
+      <tbody>
+{our_ranking_rows}
       </tbody>
       </table>
       </div>
@@ -527,14 +552,14 @@ BODY = """<body>
       <tr>
         <th class="num">順位</th>
         <th>{opponent_label}</th>
-        <th>闘技場</th>
+        <th>総合</th>
         <th>ペット<br>試練（総力）</th>
-        <th>宝石</th>
-        <th>研究</th>
-        <th>領主装備</th>
-        <th>総合<br></th>
-        <th>Radiant Spire</th>
         <th>マスター総力</th>
+        <th>試練総合</th>
+        <th>闘技場</th>
+        <th>宝石</th>
+        <th>領主装備</th>
+        <th>研究</th>
       </tr>
       </thead>
       <tbody>
@@ -941,7 +966,7 @@ def refresh_one(snapshot_path):
         opponent_kids=",".join(str(k) for k in opponent_kids),
         our_wins=our_wins, their_wins=their_wins, matched=matched, max_rows=max_rows,
         rows=rows, fetched_at=datetime.now(timezone(timedelta(hours=9))).strftime("%Y-%m-%d %H:%M"), prompt_text=esc(prompt_text),
-        script_block=script_block, their_ranking_rows=their_ranking_rows, their_count=len(their_people),
+        script_block=script_block, their_ranking_rows=their_ranking_rows, their_count=len(their_people), our_ranking_rows=build_their_ranking_rows(our_people), our_count=len(our_people),
     )
 
     out_path = REPO_ROOT / "kvk-matchup" / filename
