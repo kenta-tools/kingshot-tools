@@ -241,7 +241,9 @@ function kvkSettingsRows_(rows) {
 function kvkTabRows_(rows) {
   return (Array.isArray(rows) ? rows : []).slice(0, 500).map(function(r) {
     var os = numOrNull_(r.own === true ? r.ownSec : null);
-    return { id: clip_(r.id, 24), usePet: r.usePet !== false, own: r.own === true, ownSec: os === null ? (r.own === true && numOrNull_(r.ownSec) !== null ? Math.round(numOrNull_(r.ownSec)) : null) : Math.round(os) };
+    var ao = numOrNull_(r.adjOv);
+    var go = (r.groupOv === null || r.groupOv === undefined) ? '' : clip_(String(r.groupOv).trim(), 40);
+    return { id: clip_(r.id, 24), adjOv: ao === null ? null : Math.max(0, ao), groupOv: go === '' ? null : go, usePet: r.usePet !== false, own: r.own === true, ownSec: os === null ? (r.own === true && numOrNull_(r.ownSec) !== null ? Math.round(numOrNull_(r.ownSec)) : null) : Math.round(os) };
   }).filter(function(r) { return r.id; });
 }
 
