@@ -71,6 +71,8 @@
   .tab-item.tab-settings .tab-title-input{ cursor:pointer; }
   #roster-table.settings-table{ min-width:1700px; }
   #roster-table.settings-table input[type=number]{ min-width:54px; }
+  .f-onameov.overridden,.f-osecov.overridden{ background:#fff3cd !important; border-color:#e0a800 !important; }
+  .f-onameov,.f-osecov{ width:100%; min-width:80px; box-sizing:border-box; }
   .f-adjov.overridden,.f-grpov.overridden{ background:#fff3cd !important; border-color:#e0a800 !important; }
   .f-adjov,.f-grpov{ width:100%; min-width:70px; box-sizing:border-box; }
   .f-own-sec.overridden{ background:#fff3cd !important; border-color:#e0a800 !important; }
@@ -479,7 +481,7 @@ function newTabRow(data){
   const os = numOrNull(d.ownSec);
   const ao = numOrNull(d.adjOv); // このタブだけの遅延秒数（null＝設定タブの値を使う）
   const go = d.groupOv != null && String(d.groupOv).trim() !== '' ? String(d.groupOv).trim() : null; // このタブだけのグループ（null＝設定タブの値）
-  return { id: d.id, usePet: d.usePet !== false, own: !!d.own, ownSec: os === null ? null : Math.round(os), adjOv: ao === null ? null : Math.max(0, ao), groupOv: go, off: !!d.off };
+  return { id: d.id, usePet: d.usePet !== false, own: !!d.own, ownSec: os === null ? null : Math.round(os), adjOv: ao === null ? null : Math.max(0, ao), groupOv: go, off: !!d.off, oNameOv: d.oNameOv != null && String(d.oNameOv).trim() !== '' ? String(d.oNameOv).trim() : null, oSecOv: numOrNull(d.oSecOv) };
 }
 // このタブで使う遅延秒数・グループ（タブごとの上書きがあればそれ、無ければ設定タブの値）
 function adjFor(s, t){ return t && t.adjOv != null ? t.adjOv : (s.adj || 0); }
@@ -1201,11 +1203,13 @@ function renderSettingsTable(){
 }
 
 // 名簿タブ：設定タブの全員を、このタブの拠点の秒数で並べる
-function tabOpponentName(s){
+function tabOpponentName(s, t){
+  if(t && t.oNameOv != null) return t.oNameOv; // このタブだけの上書き
   const m = matchupFor(curTab(), true);
   const pair = m && (m.pairs || []).find(p => p.ourName === s.name.trim());
   return pair ? pair.theirName : (s.opponentName || "");
 }
+function tabOpponentSec(s, t){ return t && t.oSecOv != null ? t.oSecOv : s.opponentSec; }
 function renderTabTable(){
   const tab = curTab();
   const site = SITE_KEYS.includes(tab.site) ? tab.site : "castle";
@@ -1213,7 +1217,7 @@ function renderTabTable(){
   thead.innerHTML = `<tr>
     <th>対象外<br><span style="font-weight:400;font-size:.75em">（このタブだけ）</span></th><th>名前</th><th>設定：${siteLabel(site)}<br>ペットなし</th><th>設定：${siteLabel(site)}<br>ペットあり</th>
     <th>採用<br>（ペットあり）</th><th>個別入力</th><th>このタブの秒数<br>（${siteLabel(site)}）</th>
-    <th>遅延秒数<br><span style="font-weight:400;font-size:.75em">（このタブだけ・空欄＝設定の値）</span></th><th>グループ<br><span style="font-weight:400;font-size:.75em">（このタブだけ・空欄＝設定の値）</span></th><th>相手の名前</th><th>相手の秒数</th></tr>`;
+    <th>遅延秒数<br><span style="font-weight:400;font-size:.75em">（このタブだけ・空欄＝設定の値）</span></th><th>グループ<br><span style="font-weight:400;font-size:.75em">（このタブだけ・空欄＝設定の値）</span></th><th>相手の名前<br><span style="font-weight:400;font-size:.75em">（このタブだけ・空欄＝元の値）</span></th><th>相手の秒数<br><span style="font-weight:400;font-size:.75em">（このタブだけ・空欄＝元の値）</span></th></tr>`;
   const tbody = document.getElementById("roster-body");
   tbody.innerHTML = "";
   const sets = settingsRowsNow();
@@ -1238,7 +1242,8 @@ function renderTabTable(){
       <td class="pet-use"><input type="checkbox" data-id="${t.id}" class="f-own" ${t.own ? "checked" : ""}></td>
       <td><input type="number" step="1" data-id="${t.id}" class="f-own-sec${t.own ? " overridden" : ""}" value="${used ? Math.round(used.sec) : ""}" placeholder="未入力"${t.own ? "" : " disabled"}></td>
       <td><input type="number" step="1" min="0" data-id="${t.id}" class="f-adjov${t.adjOv != null ? " overridden" : ""}" value="${t.adjOv != null ? t.adjOv : ""}" placeholder="${s.adj || 0}" title="このタブだけの遅延秒数。空欄にすると設定タブの値（${s.adj || 0}）に戻ります"></td>
-      <td><input type="text" data-id="${t.id}" class="f-grpov${t.groupOv != null ? " overridden" : ""}" list="groupDatalist" value="${t.groupOv != null ? escapeAttr(t.groupOv) : ""}" placeholder="${escapeAttr(s.group || "")}" title="このタブだけのグループ。空欄にすると設定タブの値に戻ります（グループ無しにしたいときは「なし」）"></td><td>${escapeAttr(tabOpponentName(s))}</td><td>${s.opponentSec === "" ? "" : s.opponentSec}</td>`;
+      <td><input type="text" data-id="${t.id}" class="f-grpov${t.groupOv != null ? " overridden" : ""}" list="groupDatalist" value="${t.groupOv != null ? escapeAttr(t.groupOv) : ""}" placeholder="${escapeAttr(s.group || "")}" title="このタブだけのグループ。空欄にすると設定タブの値に戻ります（グループ無しにしたいときは「なし」）"></td><td><input type="text" data-id="${t.id}" class="f-onameov${t.oNameOv != null ? " overridden" : ""}" list="opponentNameList" value="${t.oNameOv != null ? escapeAttr(t.oNameOv) : ""}" placeholder="${escapeAttr(tabOpponentName(s))}" title="このタブだけの相手の名前。空欄にすると、突合せ／設定タブの値に戻ります"></td>
+      <td><input type="number" step="1" data-id="${t.id}" class="f-osecov${t.oSecOv != null ? " overridden" : ""}" value="${t.oSecOv != null ? t.oSecOv : ""}" placeholder="${s.opponentSec === "" ? "" : s.opponentSec}" title="このタブだけの相手の秒数。空欄にすると設定タブの値に戻ります"></td>`;
     tbody.appendChild(tr);
   });
   function byId(id){ return rosterRows.find(r => r.id === id); }
@@ -1247,6 +1252,12 @@ function renderTabTable(){
   });
   tbody.querySelectorAll(".f-adjov").forEach(inp => {
     inp.addEventListener("input", () => { const v = numOrNull(inp.value); byId(inp.dataset.id).adjOv = v === null ? null : Math.max(0, v); inp.classList.toggle("overridden", v !== null); persistState(); compute(); });
+  });
+  tbody.querySelectorAll(".f-onameov").forEach(inp => {
+    inp.addEventListener("input", () => { const g = inp.value.trim(); byId(inp.dataset.id).oNameOv = g === "" ? null : g; inp.classList.toggle("overridden", g !== ""); persistState(); compute(); });
+  });
+  tbody.querySelectorAll(".f-osecov").forEach(inp => {
+    inp.addEventListener("input", () => { const v = numOrNull(inp.value); byId(inp.dataset.id).oSecOv = v; inp.classList.toggle("overridden", v !== null); persistState(); compute(); });
   });
   tbody.querySelectorAll(".f-grpov").forEach(inp => {
     inp.addEventListener("input", () => { const g = inp.value.trim(); byId(inp.dataset.id).groupOv = g === "" ? null : g; inp.classList.toggle("overridden", g !== ""); persistState(); compute(); });
@@ -1294,8 +1305,8 @@ function getRoster(){
       march: Math.round(u.sec), // チャット用テキストに出す行軍秒数（遅延は含めない）
       hasPet: u.hasPet,
       group: groupFor(s, t),
-      opponentName: tabOpponentName(s),
-      opponentSec: s.opponentSec,
+      opponentName: tabOpponentName(s, t),
+      opponentSec: tabOpponentSec(s, t),
     };
   }).filter(Boolean);
 }
