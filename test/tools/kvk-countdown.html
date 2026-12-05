@@ -32,6 +32,8 @@
   .table-scroll table{ min-width:900px; }
   .use-col input[type=checkbox]{ width:auto; }
   td.pet-use{ white-space:nowrap; }
+  tr.row-off td{ opacity:.45; }
+  tr.row-off td.pet-use:first-child{ opacity:1; }
   .result-wrap{ max-height:640px; overflow-y:auto; border:1px solid var(--border); border-radius:6px; }
   .result-wrap table{ width:max-content; min-width:100%; }
   .result-wrap th{ position:sticky; top:0; z-index:1; }
@@ -477,7 +479,7 @@ function newTabRow(data){
   const os = numOrNull(d.ownSec);
   const ao = numOrNull(d.adjOv); // このタブだけの遅延秒数（null＝設定タブの値を使う）
   const go = d.groupOv != null && String(d.groupOv).trim() !== '' ? String(d.groupOv).trim() : null; // このタブだけのグループ（null＝設定タブの値）
-  return { id: d.id, usePet: d.usePet !== false, own: !!d.own, ownSec: os === null ? null : Math.round(os), adjOv: ao === null ? null : Math.max(0, ao), groupOv: go };
+  return { id: d.id, usePet: d.usePet !== false, own: !!d.own, ownSec: os === null ? null : Math.round(os), adjOv: ao === null ? null : Math.max(0, ao), groupOv: go, off: !!d.off };
 }
 // このタブで使う遅延秒数・グループ（タブごとの上書きがあればそれ、無ければ設定タブの値）
 function adjFor(s, t){ return t && t.adjOv != null ? t.adjOv : (s.adj || 0); }
@@ -1209,7 +1211,7 @@ function renderTabTable(){
   const site = SITE_KEYS.includes(tab.site) ? tab.site : "castle";
   const thead = document.getElementById("roster-head");
   thead.innerHTML = `<tr>
-    <th>名前</th><th>設定：${siteLabel(site)}<br>ペットなし</th><th>設定：${siteLabel(site)}<br>ペットあり</th>
+    <th>対象外<br><span style="font-weight:400;font-size:.75em">（このタブだけ）</span></th><th>名前</th><th>設定：${siteLabel(site)}<br>ペットなし</th><th>設定：${siteLabel(site)}<br>ペットあり</th>
     <th>採用<br>（ペットあり）</th><th>個別入力</th><th>このタブの秒数<br>（${siteLabel(site)}）</th>
     <th>遅延秒数<br><span style="font-weight:400;font-size:.75em">（このタブだけ・空欄＝設定の値）</span></th><th>グループ<br><span style="font-weight:400;font-size:.75em">（このタブだけ・空欄＝設定の値）</span></th><th>相手の名前</th><th>相手の秒数</th></tr>`;
   const tbody = document.getElementById("roster-body");
@@ -1217,7 +1219,7 @@ function renderTabTable(){
   const sets = settingsRowsNow();
   const sBy = {}; sets.forEach(s => { sBy[s.id] = s; });
   if(!rosterRows.length){
-    tbody.innerHTML = '<tr><td colspan="10" class="none">設定タブに名前を入れると、ここに全員が並びます</td></tr>';
+    tbody.innerHTML = '<tr><td colspan="11" class="none">設定タブに名前を入れると、ここに全員が並びます</td></tr>';
     return;
   }
   rosterRows.forEach(t => {
@@ -1226,7 +1228,9 @@ function renderTabTable(){
     const used = tabUsed(s, t, site);
     const petShown = hasPetFor(s, site) && petEff(s, site) != null ? String(Math.round(petEff(s, site))) : "—";
     const tr = document.createElement("tr");
+    if(t.off) tr.classList.add("row-off");
     tr.innerHTML = `
+      <td class="pet-use"><input type="checkbox" data-id="${t.id}" class="f-off" ${t.off ? "checked" : ""} title="このタブでは対象者から外します（設定タブの名簿には残ります）"></td>
       <td class="roster-name">${escapeAttr(s.name)}</td>
       <td>${s.plain[site] == null ? "—" : s.plain[site]}</td>
       <td>${petShown}</td>
@@ -1238,6 +1242,9 @@ function renderTabTable(){
     tbody.appendChild(tr);
   });
   function byId(id){ return rosterRows.find(r => r.id === id); }
+  tbody.querySelectorAll(".f-off").forEach(cb => {
+    cb.addEventListener("change", () => { byId(cb.dataset.id).off = cb.checked; cb.closest("tr").classList.toggle("row-off", cb.checked); persistState(); compute(); });
+  });
   tbody.querySelectorAll(".f-adjov").forEach(inp => {
     inp.addEventListener("input", () => { const v = numOrNull(inp.value); byId(inp.dataset.id).adjOv = v === null ? null : Math.max(0, v); inp.classList.toggle("overridden", v !== null); persistState(); compute(); });
   });
@@ -1276,7 +1283,7 @@ function getRoster(){
   const sBy = {}; settingsRowsNow().forEach(s => { sBy[s.id] = s; });
   return rosterRows.map(t => {
     const s = sBy[t.id];
-    if(!s) return null;
+    if(!s || t.off) return null; // このタブで対象外にした人は計算に入れない
     const name = s.name.trim();
     const u = name ? tabUsed(s, t, site) : null;
     if(!u) return null;
