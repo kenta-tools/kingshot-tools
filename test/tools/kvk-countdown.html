@@ -235,10 +235,6 @@
     <button type="button" class="btn secondary small" id="fillOpponentBtn">相手の名前を自動入力（突合せから）</button>
     <span class="save-note">名簿はそのままに、空欄の「相手の名前」だけを、下で選んだ組み合わせから埋めます</span>
   </div>
-  <div class="cfg-row" id="siteRow" style="display:none;">
-    <label>この名簿タブの拠点: <select id="siteSelect" class="ve-exempt"></select></label>
-    <span class="save-note">このタブは、設定タブの全員の「この拠点の到着秒数」で計算します</span>
-  </div>
   <div class="cfg-row" id="matchupRow">
     <label>突合せの組み合わせ（このタブ）: <select id="matchupSelect" class="ve-exempt"><option value="">（なし）</option></select></label>
     <span class="save-note" id="matchupNote">組み合わせの名前を付けて複数保存するのはKvK相手突合せ（管理者）です。タブごとに別の組み合わせを選べます（共有用では管理者が選ぶと全員に共有されます）。選び直しただけでは名簿は変わらず、「取り込む」「自動入力」を押したときに使われます</span>
@@ -250,6 +246,10 @@
 <div class="panel">
   <h2 id="rosterTitle">名簿</h2>
   <p class="save-note" id="rosterHelp"></p>
+  <div class="cfg-row" id="siteRow" style="display:none;">
+    <label><b>このタブで使う行軍秒数（王城／砲台）:</b> <select id="siteSelect" class="ve-exempt"></select></label>
+    <span class="save-note">このタブは、設定タブの全員の「この拠点の到着秒数」で計算します</span>
+  </div>
   <p class="save-note" id="opponentNote">相手候補: （KvK相手突合せがまだ作られていません）</p>
   <div class="table-scroll">
   <table id="roster-table">
@@ -474,6 +474,8 @@ function newSettingsRow(data){
     group: d.group || "",
     opponentName: d.opponentName || "",
     opponentSec: d.opponentSec != null && d.opponentSec !== "" ? d.opponentSec : "",
+    petTime: d.petTime || "",   // うちがペットを使った時刻のメモ
+    oPetTime: d.oPetTime || "", // 相手がペットを使った時刻のメモ
   };
 }
 function newTabRow(data){
@@ -481,7 +483,7 @@ function newTabRow(data){
   const os = numOrNull(d.ownSec);
   const ao = numOrNull(d.adjOv); // このタブだけの遅延秒数（null＝設定タブの値を使う）
   const go = d.groupOv != null && String(d.groupOv).trim() !== '' ? String(d.groupOv).trim() : null; // このタブだけのグループ（null＝設定タブの値）
-  return { id: d.id, usePet: d.usePet !== false, own: !!d.own, ownSec: os === null ? null : Math.round(os), adjOv: ao === null ? null : Math.max(0, ao), groupOv: go, off: !!d.off, oNameOv: d.oNameOv != null && String(d.oNameOv).trim() !== '' ? String(d.oNameOv).trim() : null, oSecOv: numOrNull(d.oSecOv) };
+  return { id: d.id, usePet: d.usePet !== false, own: !!d.own, ownSec: os === null ? null : Math.round(os), adjOv: ao === null ? null : Math.max(0, ao), groupOv: go, off: !!d.off, oNameOv: d.oNameOv === "" ? "" : (d.oNameOv != null && String(d.oNameOv).trim() !== '' ? String(d.oNameOv).trim() : null), oSecOv: d.oSecOv === "" ? "" : numOrNull(d.oSecOv) }; // oNameOv/oSecOv：null＝元の値、""＝このタブでは空欄にする
 }
 // このタブで使う遅延秒数・グループ（タブごとの上書きがあればそれ、無ければ設定タブの値）
 function adjFor(s, t){ return t && t.adjOv != null ? t.adjOv : (s.adj || 0); }
@@ -1103,8 +1105,8 @@ function renderSettingsTable(){
     <tr>
       <th rowspan="2" style="min-width:110px">名前</th>
       ${SITES.map(s => `<th colspan="2">${s.label}<br>到着秒数</th>`).join("")}
-      <th rowspan="2">遅延秒数</th><th rowspan="2">速度ペットLv</th>
-      <th rowspan="2">グループ</th><th rowspan="2">相手の名前</th><th rowspan="2">相手の秒数</th><th rowspan="2"></th>
+      <th rowspan="2">遅延秒数</th><th rowspan="2">速度ペットLv</th><th rowspan="2">ペットを使った時刻<br><span style="font-weight:400;font-size:.75em">（メモ）</span></th>
+      <th rowspan="2">グループ</th><th rowspan="2">相手の名前</th><th rowspan="2">相手の秒数</th><th rowspan="2">相手がペットを使った時刻<br><span style="font-weight:400;font-size:.75em">（メモ）</span></th><th rowspan="2"></th>
     </tr>
     <tr>${SITES.map(() => "<th>ペットなし</th><th>ペットあり</th>").join("")}</tr>`;
   const tbody = document.getElementById("roster-body");
@@ -1116,9 +1118,11 @@ function renderSettingsTable(){
       ${SITES.map(s => `<td><input type="number" data-id="${row.id}" data-site="${s.k}" class="f-plain" value="${row.plain[s.k] == null ? "" : row.plain[s.k]}"></td><td class="march-pet-cell">${petCellHtml(row, s.k)}</td>`).join("")}
       <td><input type="number" data-id="${row.id}" class="f-adj" value="${row.adj}" min="0"></td>
       <td><select data-id="${row.id}" class="f-pet">${buildPetOptions(row.petLevel)}</select></td>
+      <td><input type="text" data-id="${row.id}" class="f-ptime" value="${escapeAttr(row.petTime)}" placeholder="例 12:30"></td>
       <td><input type="text" data-id="${row.id}" class="f-group" list="groupDatalist" value="${escapeAttr(row.group)}"></td>
       <td><input type="text" data-id="${row.id}" class="f-oname" list="opponentNameList" value="${escapeAttr(row.opponentName)}"></td>
       <td><input type="number" data-id="${row.id}" class="f-osec" value="${row.opponentSec}"></td>
+      <td><input type="text" data-id="${row.id}" class="f-optime" value="${escapeAttr(row.oPetTime)}" placeholder="例 12:30"></td>
       <td><button type="button" class="btn secondary small" onclick="removeRow('${row.id}')">削除</button></td>
     `;
     tbody.appendChild(tr);
@@ -1197,6 +1201,8 @@ function renderSettingsTable(){
   tbody.querySelectorAll(".f-oname").forEach(inp => {
     inp.addEventListener("input", () => { byId(inp.dataset.id).opponentName = inp.value; persistState(); });
   });
+  tbody.querySelectorAll(".f-ptime").forEach(inp => { inp.addEventListener("input", () => { byId(inp.dataset.id).petTime = inp.value; persistState(); }); });
+  tbody.querySelectorAll(".f-optime").forEach(inp => { inp.addEventListener("input", () => { byId(inp.dataset.id).oPetTime = inp.value; persistState(); }); });
   tbody.querySelectorAll(".f-osec").forEach(inp => {
     inp.addEventListener("input", () => { byId(inp.dataset.id).opponentSec = inp.value === "" ? "" : (parseFloat(inp.value) || 0); persistState(); });
   });
@@ -1242,8 +1248,8 @@ function renderTabTable(){
       <td class="pet-use"><input type="checkbox" data-id="${t.id}" class="f-own" ${t.own ? "checked" : ""}></td>
       <td><input type="number" step="1" data-id="${t.id}" class="f-own-sec${t.own ? " overridden" : ""}" value="${used ? Math.round(used.sec) : ""}" placeholder="未入力"${t.own ? "" : " disabled"}></td>
       <td><input type="number" step="1" min="0" data-id="${t.id}" class="f-adjov${t.adjOv != null ? " overridden" : ""}" value="${t.adjOv != null ? t.adjOv : ""}" placeholder="${s.adj || 0}" title="このタブだけの遅延秒数。空欄にすると設定タブの値（${s.adj || 0}）に戻ります"></td>
-      <td><input type="text" data-id="${t.id}" class="f-grpov${t.groupOv != null ? " overridden" : ""}" list="groupDatalist" value="${t.groupOv != null ? escapeAttr(t.groupOv) : ""}" placeholder="${escapeAttr(s.group || "")}" title="このタブだけのグループ。空欄にすると設定タブの値に戻ります（グループ無しにしたいときは「なし」）"></td><td><input type="text" data-id="${t.id}" class="f-onameov${t.oNameOv != null ? " overridden" : ""}" list="opponentNameList" value="${t.oNameOv != null ? escapeAttr(t.oNameOv) : ""}" placeholder="${escapeAttr(tabOpponentName(s))}" title="このタブだけの相手の名前。空欄にすると、突合せ／設定タブの値に戻ります"></td>
-      <td><input type="number" step="1" data-id="${t.id}" class="f-osecov${t.oSecOv != null ? " overridden" : ""}" value="${t.oSecOv != null ? t.oSecOv : ""}" placeholder="${s.opponentSec === "" ? "" : s.opponentSec}" title="このタブだけの相手の秒数。空欄にすると設定タブの値に戻ります"></td>`;
+      <td><input type="text" data-id="${t.id}" class="f-grpov${t.groupOv != null ? " overridden" : ""}" list="groupDatalist" value="${t.groupOv != null ? escapeAttr(t.groupOv) : ""}" placeholder="${escapeAttr(s.group || "")}" title="このタブだけのグループ。空欄にすると設定タブの値に戻ります（グループ無しにしたいときは「なし」）"></td><td><input type="text" data-id="${t.id}" class="f-onameov${t.oNameOv != null ? " overridden" : ""}" list="opponentNameList" value="${t.oNameOv ? escapeAttr(t.oNameOv) : ""}" placeholder="${t.oNameOv === "" ? "（空欄にしています）" : escapeAttr(tabOpponentName(s))}" title="このタブだけの相手の名前。空欄にすると、突合せ／設定タブの値に戻ります"></td>
+      <td><input type="number" step="1" data-id="${t.id}" class="f-osecov${t.oSecOv != null ? " overridden" : ""}" value="${t.oSecOv !== null && t.oSecOv !== undefined && t.oSecOv !== "" ? t.oSecOv : ""}" placeholder="${t.oSecOv === "" ? "（空欄）" : (s.opponentSec === "" ? "" : s.opponentSec)}" title="このタブだけの相手の秒数。空欄にすると設定タブの値に戻ります"> ${t.oNameOv === "" ? `<button type="button" class="btn secondary small f-oreset" data-id="${t.id}" title="元の相手に戻す">戻す</button>` : `<button type="button" class="btn secondary small f-oblank" data-id="${t.id}" title="このタブでは相手を空欄にする">空にする</button>`}</td>`;
     tbody.appendChild(tr);
   });
   function byId(id){ return rosterRows.find(r => r.id === id); }
@@ -1253,6 +1259,8 @@ function renderTabTable(){
   tbody.querySelectorAll(".f-adjov").forEach(inp => {
     inp.addEventListener("input", () => { const v = numOrNull(inp.value); byId(inp.dataset.id).adjOv = v === null ? null : Math.max(0, v); inp.classList.toggle("overridden", v !== null); persistState(); compute(); });
   });
+  tbody.querySelectorAll(".f-oblank").forEach(b => { b.addEventListener("click", () => { const t = byId(b.dataset.id); t.oNameOv = ""; t.oSecOv = ""; persistState(); renderRoster(); compute(); }); });
+  tbody.querySelectorAll(".f-oreset").forEach(b => { b.addEventListener("click", () => { const t = byId(b.dataset.id); t.oNameOv = null; t.oSecOv = null; persistState(); renderRoster(); compute(); }); });
   tbody.querySelectorAll(".f-onameov").forEach(inp => {
     inp.addEventListener("input", () => { const g = inp.value.trim(); byId(inp.dataset.id).oNameOv = g === "" ? null : g; inp.classList.toggle("overridden", g !== ""); persistState(); compute(); });
   });
