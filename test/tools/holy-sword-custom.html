@@ -1,0 +1,448 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>聖剣シミュレーション（自分で条件を選ぶ版）</title>
+<script src="../config.js"></script>
+<style>
+body{font-family:"Meiryo","Hiragino Sans",sans-serif;margin:0;padding:12px;background:#f4f6fa;color:#223;line-height:1.5}
+h1{font-size:1.3rem;margin:.2em 0}
+h2{font-size:1.05rem;margin:1.2em 0 .4em;border-left:5px solid #3b6fd4;padding-left:8px}
+.box{background:#fff;border:1px solid #d5dbe8;border-radius:8px;padding:10px 12px;margin:8px 0}
+.note{font-size:.82rem;color:#556}
+table{border-collapse:collapse;font-size:.85rem}
+th,td{border:1px solid #c9d0de;padding:4px 7px;text-align:center}
+th{background:#e8edf7}
+td.l,th.l{text-align:left}
+select,button{font-size:.9rem;padding:3px 6px}
+button{cursor:pointer}
+.row{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;margin:4px 0}
+.win{background:#cdeccd}
+.lose{background:#f6cccc}
+.even{background:#fff3c4}
+.scroll{overflow-x:auto}
+.fac td.n{text-align:left;font-weight:bold;white-space:nowrap}
+.fac label{white-space:nowrap;cursor:pointer;padding:2px 4px;display:block}
+.fac th button{font-size:.75rem;padding:1px 4px;margin-top:2px}
+.sm{font-size:.78rem}
+td.a{color:#0a7d32;font-weight:700}td.n{color:#c0392b}td.m{font-weight:700;color:#0a7d32}
+.cs{font-weight:400;color:#2b2418;font-size:.78rem;text-align:left}
+#res table td{vertical-align:top;text-align:left;min-width:150px}
+#res table{width:auto}
+#res table td.c0,#res table th{text-align:center}
+#res table td.c0{min-width:0;width:1%;white-space:nowrap}
+#res table td.c1{min-width:0;max-width:150px;text-align:left}
+#res table td.cs0{min-width:0;font-size:.8rem}
+#res table td.k{min-width:128px;max-width:150px;font-size:.8rem}
+.col{display:flex;flex-direction:column;gap:6px;margin:6px 0}
+.col label{cursor:pointer}
+.sub{margin:10px 0 2px;font-weight:bold}
+.ph{font-size:.95rem;margin:1em 0 .3em;color:#234}
+</style>
+</head>
+<body>
+<h1>聖剣シミュレーション（自分で条件を選ぶ版）</h1>
+<p class="note">取り合う城・各施設の扱い・採掘場と輜重の回収率の範囲を選ぶと、60分の試合の結果（うち − 敵）を計算します。計算のしかたは「聖剣シミュレーション」ページと同じです。</p>
+
+<h2>1. 開始の状態</h2>
+<div class="box">
+<div class="sub">開始の状態（複数チェックで比べられる）</div>
+<div class="col">
+<label><input type="checkbox" class="stc" value="S1" checked> S1：敵が最初から全城</label>
+<label><input type="checkbox" class="stc" value="S5"> S2：うちが4か所を最初に取る（祭壇・聖域2・修道院1）</label>
+<label><input type="checkbox" class="stc" value="S4"> S3：うちが6か所を最初に取る（祭壇・聖域2・修道院3）</label>
+<label><input type="checkbox" class="stc" value="S3"> S4：うちが全城を最初に取る</label>
+</div>
+<div class="sub">その他</div>
+<div class="col">
+<label><input type="checkbox" id="late" checked> うちは、後から占領した施設の初回占領ポイントも取れる</label>
+</div>
+</div>
+
+<h2>2. 施設ごとの扱い</h2>
+<div class="box">
+<div class="scroll"><table class="fac" id="fac">
+<tr><th class="l">施設</th><th>レート/分</th><th>出現</th>
+<th>取り合い<br><span class="sm">（1.5分ごとに取り合う）</span></th>
+<th>相手が持ったまま<br><span class="sm">（終盤にうちが奪還）</span></th>
+<th>うちが持ったまま<br><span class="sm">（終盤に相手が奪還）</span></th></tr>
+</table></div>
+<p class="note">・取り合わない施設は、基本「相手が持つ→終盤にうちが奪還」または「うちが持つ→終盤に相手が奪還」のどちらかです。終盤の奪還は、3分に1個（同時に2つ）、レートの低い施設から奪還し、最後の組は58:00に完了。奪還の1.5分後に、元の持ち主が取り返します。うちと相手は、それぞれ別に奪還します。<br>
+・鐘楼を完全占領している側は、完全占領までの時間が1分になる（鐘楼を取り合うときは、どちらも恩恵を得られない）。鐘楼自体の完全占領は常に2分。</p>
+<div class="sub">パターンの保存（保存したパターンを、下の結果の表で並べて比べられる）</div>
+<div class="row">
+<span>保存先：</span>
+<label><input type="radio" name="store" value="local" checked> このブラウザ（自分だけ）</label>
+<label><input type="radio" name="store" value="shared" id="storeShared"> 共有（みんなで見られる）</label>
+<span id="pstatus" class="note"></span>
+</div>
+<div class="row">
+<input type="text" id="pname" placeholder="パターン名" size="32" maxlength="40">
+<button id="psave">いまの条件を、パターンとして保存</button>
+<button id="pclear">保存したパターンを全部消す</button>
+</div>
+<div id="plist"></div>
+<p class="note">パターン名は、条件に合わせて自動で入ります（例：修道院4＋鐘楼＋祭壇＝その3つのグループを取り合い）。自由に書き換えられます。「うち持ち：」は、うちが持ったままの施設です。保存先が「このブラウザ」のときは、このブラウザだけに残ります。「共有」のときは、このページを開いた人みんなが見られて、消すこともできます。同じ名前で保存すると、上書きします。</p>
+</div>
+
+<h2>3. 採掘場と輜重の回収率</h2>
+<div class="box">
+<label class="sub"><input type="checkbox" id="vm" checked> 採掘場ベース（採掘場の回収率が〇%のとき、勝てる輜重の回収率）</label>
+<div class="row">
+<select id="mfrom"></select> から
+<select id="mto"></select> まで
+<select id="mstep"><option value="5">5%</option><option value="10" selected>10%</option><option value="20">20%</option><option value="25">25%</option></select> 刻み
+</div>
+<label class="sub"><input type="checkbox" id="vp" checked> 輜重ベース（輜重の回収率が〇%のとき、勝てる採掘場の回収率）</label>
+<div class="row">
+<select id="pfrom"></select> から
+<select id="pto"></select> まで
+<select id="pstep"><option value="5">5%</option><option value="10" selected>10%</option><option value="20">20%</option><option value="25">25%</option></select> 刻み
+</div>
+<p class="note">チェックを入れた側の表を出します。表は、行がパターン、列が回収率です。セルの1行目が「勝てるライン」で、その下に、開始時の差、開始時の点、溜まってる点、最終の点が出ます。</p>
+<p class="note">採掘場は合計12万ポイントを、うちが回収率ぶん、敵が残りを取る想定。輜重の回収率は、施設を奪ったときに、相手が溜めていた輜重のうち奪った側が取れる割合。</p>
+</div>
+
+<h2>4. 結果（うち − 敵）</h2>
+<div class="box">
+<div id="res"></div>
+<p class="note">緑＝うちの勝ち、赤＝負け、黄＝ほぼ同点（±1,000以内）。数字は、城＋採掘場の合計得点差（うち − 敵）。「勝てる採掘場回収率」は、その輜重回収率で、採掘場をそれ以上取れれば勝てるライン。「勝てる輜重回収率」は、その採掘場回収率で、輜重がそのラインなら勝てる範囲（輜重を多く取るほど不利になる並びもあるため、「以上」「以下」で示す）。</p>
+</div>
+<script>
+var END=60,CAP=1.5,MINE=120000,SCHED_END=58;
+var FAC=[
+{n:'右修道院',rate:600,g:1,a:3,b:3000,grp:'mon'},{n:'右上修道院',rate:600,g:1,a:3,b:3000,grp:'mon'},
+{n:'左下修道院',rate:600,g:1,a:3,b:3000,grp:'mon'},{n:'左修道院',rate:600,g:1,a:3,b:3000,grp:'mon'},
+{n:'厩舎',rate:240,g:1,a:3,b:1200,grp:'240'},{n:'鐘楼',rate:240,g:1,a:3,b:1200,grp:'240'},
+{n:'傭兵駐屯地',rate:240,g:1,a:13,b:1200,grp:'240'},{n:'教化の間',rate:240,g:1,a:13,b:1200,grp:'240'},
+{n:'聖域1',rate:1200,g:2.5,a:3,b:6000,grp:'holy'},{n:'聖域2',rate:1200,g:2.5,a:3,b:6000,grp:'holy'},
+{n:'祭壇',rate:1800,g:10/3,a:13,b:9000,grp:'altar'}
+];
+function other(x){return x==='us'?'enemy':'us'}
+function startOwner(st,n){
+  if(st==='S1')return 'enemy';
+  if(st==='S3')return 'us';
+  if(st==='S4')return ['祭壇','聖域1','聖域2','右修道院','右上修道院','左下修道院'].indexOf(n)>=0?'us':'enemy';
+  if(st==='S5')return ['祭壇','聖域1','聖域2','右修道院'].indexOf(n)>=0?'us':'enemy';
+}
+// 取り合わない施設の終盤の奪還：うちは「相手が持つ」施設を、相手は「うちが持つ」施設を、別々に奪還する
+function buildSched(modes){
+  var sched={},per=2,slot=3;
+  ['enemy','us'].forEach(function(holder){
+    var tg=FAC.filter(function(f){return modes[f.n]===holder});
+    tg.sort(function(x,y){return x.rate-y.rate||x.a-y.a});
+    var nw=Math.ceil(tg.length/per);
+    tg.forEach(function(f,i){sched[f.n]=SCHED_END-slot*(nw-1-Math.floor(i/per))});
+  });
+  return sched;
+}
+function t0Of(modes){var sc=buildSched(modes),v=Object.keys(sc).map(function(k){return sc[k]});return v.length?Math.min.apply(null,v)-3:END}
+function timeline(st,modes,f,sched){
+  var o=startOwner(st,f.n),tl=[[o,f.a,null]],m=modes[f.n];
+  if(m==='contest'){
+    var s=f.a,h=o;
+    while(s+CAP<=END){h=other(h);tl.push([h,s+CAP,s]);s+=CAP}
+  }else{
+    if(o!==m){tl.push([m,f.a+CAP,f.a]);o=m}      // 持つ側が、最初に取る
+    var flip=sched[f.n];
+    tl.push([other(o),flip,flip-CAP]);             // 終盤に、相手側が奪還
+    if(flip+CAP<=END)tl.push([o,flip+CAP,flip]);   // 1.5分後に、元の持ち主が取り返す
+  }
+  return tl;
+}
+function score(st,modes,pick,late,tcut){
+  var TEND=(tcut===undefined)?END:tcut;
+  var tot={us:0,enemy:0,pool:0},sched=buildSched(modes),stl=[];
+  var list=FAC;
+  stl=timeline(st,modes,FAC.filter(function(f){return f.n==='鐘楼'})[0],sched);
+  if(tcut!==undefined)stl=stl.filter(function(x){return x[1]<=tcut});
+  function shoroFull(side,t){
+    for(var i=0;i<stl.length;i++){
+      var h=stl[i][0],flip=stl[i][1],cs=stl[i][2];
+      var end=i+1<stl.length?stl[i+1][1]:TEND;
+      if(h===side){var full=cs===null?flip:flip+2;if(full<=t&&t<end)return true}
+    }
+    return false;
+  }
+  var done={};
+  list.forEach(function(f){
+    var tl=timeline(st,modes,f,sched);
+    if(tcut!==undefined)tl=tl.filter(function(x){return x[1]<=tcut});
+    for(var i=0;i<tl.length;i++){
+      var h=tl[i][0],flip=tl[i][1],cs=tl[i][2];
+      var end=i+1<tl.length?tl[i+1][1]:TEND,term=(i+1===tl.length);
+      var key=f.n+'|'+h;
+      if(!done[key]&&(h==='enemy'||late||cs===null)){done[key]=1;tot[h]+=f.b}
+      var full;
+      if(cs===null)full=flip;
+      else{var D=(f.n!=='鐘楼'&&shoroFull(h,cs))?1:2;full=flip+D}
+      if(full>end)continue;
+      var dur=end-full;
+      tot[h]+=f.rate*dur;
+      if(!term){
+        var P=0.5*f.rate*Math.max(0,dur-f.g);
+        var taker=tl[i+1][0];
+        if(h==='enemy'&&taker==='us'&&sched[f.n]!==undefined&&Math.abs(tl[i+1][1]-sched[f.n])<1e-9)tot.pool+=P;
+        tot[h]-=pick*P;tot[taker]+=pick*P;
+      }
+    }
+  });
+  return tot;
+}
+
+/* ---------- UI ---------- */
+var MN=[['contest','取り合い'],['enemy','相手が持ったまま'],['us','うちが持ったまま']];
+var SEL={};   // 施設名 -> 選択中のモード
+var KEY="kingshot_holy_custom_patterns_v1";
+function fmtT(t){var m=Math.floor(t+1e-9),s=Math.round((t-m)*60);return m+':'+(s<10?'0':'')+s}
+function buildFacTable(){
+  var tb=document.getElementById('fac'),h='';
+  FAC.forEach(function(f,i){
+    h+='<tr><td class="n">'+f.n+'</td><td>'+f.rate+'</td><td>'+fmtT(f.a)+'</td>';
+    MN.forEach(function(m){
+      h+='<td><label><input type="radio" name="m'+i+'" data-i="'+i+'" value="'+m[0]+'"'+(m[0]==='enemy'?' checked':'')+'></label></td>';
+    });
+    h+='</tr>';
+  });
+  tb.insertAdjacentHTML('beforeend',h);
+  tb.addEventListener('change',function(){readSel();render()});
+}
+function readSel(){
+  FAC.forEach(function(f,i){
+    var r=document.querySelector('#fac input[data-i="'+i+'"]:checked');
+    SEL[f.n]=r?r.value:'enemy';
+  });
+}
+function stList(){return Array.prototype.map.call(document.querySelectorAll('.stc:checked'),function(x){return x.value})}
+function curPat(name){return {name:name,sts:stList(),late:document.getElementById('late').checked,pt:Object.assign({},SEL)}}
+var STORE='local',SHARED=[];
+function hasShare(){return typeof GAS_URL!=='undefined'&&!!GAS_URL}
+function gas(payload){
+  return fetch(GAS_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(payload)})
+    .then(function(r){return r.json()})
+    .then(function(r){if(!r||!r.ok)throw new Error((r&&r.error)||'失敗しました');return r});
+}
+function setStatus(t,bad){var e=document.getElementById('pstatus');e.textContent=t||'';e.style.color=bad?'#c00':''}
+function lsLoad(){try{return JSON.parse(localStorage.getItem(KEY)||'[]')}catch(e){return []}}
+function lsStore(a){try{localStorage.setItem(KEY,JSON.stringify(a))}catch(e){}}
+function loadSaved(){return STORE==='shared'?SHARED:lsLoad()}
+// 保存・削除。どちらも Promise を返し、終わったら表示を更新する
+function refresh(){renderList();render()}
+function loadShared(){
+  setStatus('共有の保存を読み込み中…');
+  return gas({action:'holyPatternsGet'}).then(function(r){SHARED=r.patterns||[];setStatus('')})
+    .catch(function(e){SHARED=[];setStatus('共有の読み込みに失敗：'+e.message,true)});
+}
+function opSave(x){
+  if(STORE!=='shared'){var a=lsLoad(),i=a.findIndex(function(y){return y.name===x.name});if(i>=0)a[i]=x;else a.push(x);lsStore(a);refresh();return Promise.resolve()}
+  setStatus('共有に保存中…');
+  return gas({action:'holyPatternsSave',pattern:x}).then(function(r){SHARED=r.patterns||[];setStatus('共有に保存しました');refresh()})
+    .catch(function(e){setStatus('共有への保存に失敗：'+e.message,true)});
+}
+function opDelete(i){
+  if(STORE!=='shared'){var a=lsLoad();a.splice(i,1);lsStore(a);refresh();return Promise.resolve()}
+  setStatus('共有から削除中…');
+  return gas({action:'holyPatternsDelete',name:SHARED[i].name}).then(function(r){SHARED=r.patterns||[];setStatus('');refresh()})
+    .catch(function(e){setStatus('削除に失敗：'+e.message,true)});
+}
+function opClear(){
+  if(STORE!=='shared'){lsStore([]);refresh();return Promise.resolve()}
+  setStatus('共有を全部消し中…');
+  return gas({action:'holyPatternsClear'}).then(function(r){SHARED=r.patterns||[];setStatus('');refresh()})
+    .catch(function(e){setStatus('削除に失敗：'+e.message,true)});
+}
+function summary(x){
+  return (x.sts||[x.st]).map(function(v){return STN[v]}).join('・')+'／取り合い：'+groupNames(x.pt,'contest')+'／相手が持つ：'+groupNames(x.pt,'enemy')+'／うちが持つ：'+groupNames(x.pt,'us')+(x.late?'':'／初回ポイントなし');
+}
+function renderList(){
+  var a=loadSaved(),h='';
+  if(!a.length)h='<p class="note">保存したパターンは、まだありません。</p>';
+  else{
+    h='<table><tr><th>パターン名</th><th class="l">内容</th><th></th></tr>';
+    a.forEach(function(x,i){
+      h+='<tr><td><b>'+esc(x.name)+'</b></td><td class="l sm">'+esc(summary(x))+'</td><td><button data-act="load" data-i="'+i+'">この条件に戻す</button> <button data-act="del" data-i="'+i+'">削除</button></td></tr>';
+    });
+    h+='</table>';
+  }
+  document.getElementById('plist').innerHTML=h;
+}
+var NGRP=[['修道院',function(f){return f.grp==='mon'},true],['240系',function(f){return f.grp==='240'&&f.n!=='鐘楼'},true],['鐘楼',function(f){return f.n==='鐘楼'},false],['聖域',function(f){return f.grp==='holy'},true],['祭壇',function(f){return f.grp==='altar'},false]];
+function nameBy(pt,m){
+  var a=[];
+  NGRP.forEach(function(g){
+    var all=FAC.filter(g[1]),c=all.filter(function(f){return pt[f.n]===m}).length;
+    if(c)a.push(g[0]+(g[2]?c:''));
+  });
+  return a.join('＋');
+}
+function autoName(pt){
+  var c=nameBy(pt,'contest'),u=nameBy(pt,'us'),n=c||'取り合いなし';
+  if(u)n+='／うち持ち：'+u;
+  return n;
+}
+var nameDirty=false;
+function updName(){if(!nameDirty)document.getElementById('pname').value=autoName(SEL)}
+function esc(t){return String(t).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+function applyPat(x){
+  var sl=x.sts||[x.st];document.querySelectorAll('.stc').forEach(function(c){c.checked=sl.indexOf(c.value)>=0});
+  document.getElementById('late').checked=!!x.late;
+  FAC.forEach(function(f,i){
+    var q=document.querySelector('#fac input[data-i="'+i+'"][value="'+x.pt[f.n]+'"]');if(q)q.checked=true;
+  });
+  readSel();render();
+}
+function fillSel(id,def){
+  var s=document.getElementById(id),h='';
+  for(var v=0;v<=100;v+=5)h+='<option value="'+v+'"'+(v===def?' selected':'')+'>'+v+'%</option>';
+  s.innerHTML=h;
+}
+function rangeVals(from,to,step){
+  var a=[];from=+from;to=+to;step=+step;
+  if(from>to){var t=from;from=to;to=t}
+  for(var v=from;v<=to+1e-9;v+=step)a.push(v/100);
+  return a;
+}
+function pct(x){return (Math.round(x*1000)/10).toString().replace(/\.0$/,'')+'%'}
+function num(x){return Math.round(x).toLocaleString('ja-JP')}
+function man(d){
+  var s=d>=0?'+':'−';var a=Math.abs(d);
+  return s+(Math.round(a/100)/100).toFixed(2)+'万';
+}
+var STN={S1:'S1',S5:'S2',S4:'S3',S3:'S4'};
+function patterns(){
+  var out=[],cur=curPat('いまの条件'),saved=loadSaved();
+  function sig(x){return JSON.stringify([(x.sts||[x.st]).slice().sort(),!!x.late,FAC.map(function(f){return x.pt[f.n]})])}
+  var same=saved.some(function(y){return sig(y)===sig(cur)});   // 保存したパターンと同じ条件なら、「いまの条件」は出さない
+  (same?[]:[cur]).concat(saved).forEach(function(x,k){
+    (x.sts||[x.st]).forEach(function(st){out.push({name:x.name,st:st,late:x.late,pt:x.pt})});
+  });
+  return out;
+}
+function groupNames(p,m){
+  return FAC.filter(function(f){return p[f.n]===m}).map(function(f){return f.n}).join('・')||'−';
+}
+function winRange(v0,v1){ // 輜重 pick=0 と 1 のときの差から、勝てる輜重回収率の範囲を求める。戻り値 [表示, 有利さ(0〜1)]
+  if(v0>0&&v1>0)return ['0%でも勝ち',1];
+  if(v0<=0&&v1<=0)return ['100%でも負け',0];
+  var x=-v0/(v1-v0);
+  if(v1>v0)return [(Math.ceil(x*1000-1e-9)/10).toFixed(1)+'% 以上',1-x];
+  return [(Math.floor(x*1000+1e-9)/10).toFixed(1)+'% 以下',x];
+}
+function patHead(){
+  return '<th rowspan="2" class="l">パターン名</th><th rowspan="2">開始<br>状態</th>';
+}
+function patCells(r){
+  return '<td class="l" title="'+esc('取り合い：'+groupNames(r.pt,'contest')+'／相手が持つ：'+groupNames(r.pt,'enemy')+'／うちが持つ：'+groupNames(r.pt,'us'))+'"><b>'+esc(r.name)+'</b></td><td>'+STN[r.st]+'</td>';
+}
+function cellCls(d){return Math.abs(d)<=1000?'even':(d>0?'win':'lose')}
+function needPick(st,pt,late,r){
+  var a=score(st,pt,0,late),b=score(st,pt,1,late),d0=a.us-a.enemy,bb=(b.us-b.enemy)-d0,K=d0+MINE*(2*r-1);
+  if(Math.abs(bb)<1e-9)return K>0?'常に勝ち':'勝てない';
+  var p=-K/bb;
+  if(bb>0){
+    if(K>0)return '常に勝ち';
+    var c=Math.ceil(p*100-1e-9);return c>100?'勝てない':c+'%以上';
+  }
+  if(K<=0)return '勝てない';
+  return p>=1?'常に勝ち':Math.floor(p*100+1e-9)+'%以下';
+}
+function needMine(st,pt,late,pk){
+  var sc=score(st,pt,pk,late),D=sc.us-sc.enemy;
+  if(D-MINE>0)return '常に勝ち';
+  if(D+MINE<=0)return '勝てない';
+  return Math.ceil((MINE-D)/(2*MINE)*100-1e-9)+'%以上';
+}
+function usedRate(t){return t==='常に勝ち'?0:(t==='勝てない'?1:parseInt(t)/100)}
+function sg(n){return (n>=0?'+':'-')+num(Math.abs(n))}
+function cell3(x,text,pk,r){
+  var t0=t0Of(x.pt),e0=score(x.st,x.pt,pk,x.late,t0),sc=score(x.st,x.pt,pk,x.late);
+  var mu=MINE*r,me=MINE*(1-r);
+  var gap=(e0.us+mu)-(e0.enemy+me);
+  var cls=text==='常に勝ち'?'a':(text==='勝てない'?'n':'m');
+  return '<td class="k '+cls+'"><div>'+text+'</div><div class="cs">開始時の差：'+sg(gap)+'</div><div class="cs">'+num(e0.us+mu)+'：'+num(e0.enemy+me)+'　※開始時</div><div class="cs">溜まってる点：'+num(sc.pool)+'</div><div class="cs">'+num(sc.us+mu)+'：'+num(sc.enemy+me)+'　※最終</div></td>';
+}
+function render(){
+  updName();
+  var vp=document.getElementById('vp').checked,vm=document.getElementById('vm').checked;
+  var ms=rangeVals(document.getElementById('mfrom').value,document.getElementById('mto').value,document.getElementById('mstep').value);
+  var ps=rangeVals(document.getElementById('pfrom').value,document.getElementById('pto').value,document.getElementById('pstep').value);
+  var pats=patterns(),out='';
+  function head(title,cols,lab){
+    var h='<h3 class="ph">'+title+'</h3><div class="scroll"><table><tr><th>No.</th><th>パターン名</th><th>開始</th>';
+    cols.forEach(function(c){h+='<th>'+lab+pct(c)+'</th>'});
+    return h+'</tr>';
+  }
+  function rowHead(x,i){
+    var tip=esc('取り合い：'+groupNames(x.pt,'contest')+'／相手が持つ：'+groupNames(x.pt,'enemy')+'／うちが持つ：'+groupNames(x.pt,'us'));
+    return '<tr><td class="c0">'+(i+1)+'</td><td class="c1" title="'+tip+'"><b>'+esc(x.name)+'</b></td><td class="c0">'+STN[x.st]+(x.late?'':'<br><span class="sm">初回なし</span>')+'</td>';
+  }
+  if(vm){
+    out+=head('採掘場の回収率が〇%のとき、勝てる輜重の回収率',ms,'採掘場');
+    pats.forEach(function(x,i){
+      out+=rowHead(x,i);
+      ms.forEach(function(r){var t=needPick(x.st,x.pt,x.late,r);out+=cell3(x,t,usedRate(t),r)});
+      out+='</tr>';
+    });
+    out+='</table></div>';
+  }
+  if(vp){
+    out+=head('輜重の回収率が〇%のとき、勝てる採掘場の回収率',ps,'輜重');
+    pats.forEach(function(x,i){
+      out+=rowHead(x,i);
+      ps.forEach(function(p){var t=needMine(x.st,x.pt,x.late,p);out+=cell3(x,t,p,usedRate(t))});
+      out+='</tr>';
+    });
+    out+='</table></div>';
+  }
+  if(!out)out='<p class="note">「採掘場ベース」「輜重ベース」の、どちらか1つ以上にチェックしてください。</p>';
+  document.getElementById('res').innerHTML=out;
+}
+function setEn(){
+  ['m','p'].forEach(function(k){
+    var on=document.getElementById(k==='m'?'vm':'vp').checked;
+    ['from','to','step'].forEach(function(z){document.getElementById(k+z).disabled=!on});
+  });
+}
+function init(){
+  buildFacTable();
+  fillSel('mfrom',60);fillSel('mto',100);fillSel('pfrom',60);fillSel('pto',100);
+  ['late','mfrom','mto','mstep','pfrom','pto','pstep'].forEach(function(id){
+    document.getElementById(id).addEventListener('change',render);
+  });
+  document.querySelectorAll('.stc').forEach(function(x){x.addEventListener('change',function(){if(!document.querySelector('.stc:checked'))x.checked=true;render()})});
+  document.getElementById('psave').addEventListener('click',function(){
+    var nm=document.getElementById('pname').value.trim();
+    if(!nm)nm=autoName(SEL);
+    nameDirty=false;opSave(curPat(nm));
+  });
+  document.getElementById('pclear').addEventListener('click',function(){
+    if(!loadSaved().length||!confirm('保存したパターンを、全部消します。よろしいですか？'))return;
+    opClear();
+  });
+  document.getElementById('plist').addEventListener('click',function(e){
+    var b=e.target.closest('button');if(!b)return;
+    var a=loadSaved(),i=+b.getAttribute('data-i');
+    if(b.getAttribute('data-act')==='del'){if(confirm('「'+a[i].name+'」を削除します。よろしいですか？'))opDelete(i)}
+    else if(a[i]){nameDirty=false;applyPat(a[i]);document.getElementById('pname').value=a[i].name;nameDirty=true}
+  });
+  var sr=document.getElementById('storeShared');
+  if(!hasShare()){sr.disabled=true;setStatus('（共有は、サイトに置いたときだけ使えます）')}
+  document.querySelectorAll('input[name="store"]').forEach(function(r){r.addEventListener('change',function(){
+    STORE=document.querySelector('input[name="store"]:checked').value;
+    try{localStorage.setItem('holy_custom_store',STORE)}catch(e){}
+    if(STORE==='shared')loadShared().then(refresh);else{setStatus('');refresh()}
+  })});
+  try{if(hasShare()&&localStorage.getItem('holy_custom_store')==='shared'){sr.checked=true;STORE='shared';loadShared().then(refresh)}}catch(e){}
+  document.getElementById('pname').addEventListener('input',function(){nameDirty=this.value!==''});
+  renderList();
+  ['vp','vm'].forEach(function(id){document.getElementById(id).addEventListener('change',function(){setEn();render()})});
+  setEn();
+  readSel();render();
+}
+init();
+</script>
+<script>/*ks-no-wheel-select: プルダウンは、マウスホイールで値が変わらないようにする（サイト共通ルール）*/document.addEventListener("wheel",function(e){var t=e.target;if(t&&t.tagName==="SELECT"&&document.activeElement===t)t.blur()},{capture:true,passive:true});</script>
+</body>
+</html>

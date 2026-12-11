@@ -199,6 +199,7 @@ document.addEventListener("wheel", function(e) { var t = e.target; if (t && t.ta
     ["user-import.html", "📥", "ユーザー取り込み"],
     ["logs.html", "🕵️", "個人登録の記録"],
     ["inquiries.html", "📨", "問い合わせ・質問"],
+    ["../tools/holy-sword-custom.html", "🗡️", "聖剣シミュレーション"],
   ];
   var ADMIN_SIDEBAR_CSS = [
     ".ks-sidebar { position: fixed; top: 0; left: 0; width: 220px; height: 100vh; background: #1a2332; padding: 20px 14px; box-sizing: border-box; overflow-y: auto; overflow-x: hidden; font-family: 'Segoe UI','Hiragino Kaku Gothic ProN',Meiryo,sans-serif; z-index: 99999; transition: width 0.2s ease; }",

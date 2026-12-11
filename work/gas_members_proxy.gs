@@ -63,6 +63,8 @@ function handle_(p) {
     if (p.action === "kvkSave") return json_(kvkSave_(token, p));
     // 炎龍 集結タイムライン計算「共有用」画面用（パスワード不要）
     if (p.action === "flameSave") return json_(flameSave_(token, p));
+    // 聖剣シミュレーション「条件を選ぶ版」の共有保存（パスワード不要）
+    if (p.action === "holyPatternsGet" || p.action === "holyPatternsSave" || p.action === "holyPatternsDelete" || p.action === "holyPatternsClear") return json_(holyPatterns_(token, p));
     // 問い合わせ・質問フォーム用（パスワード不要）
     if (p.action === "askSave") return json_(askSave_(token, p));
     // チーム分けの公開分（teams/ の閲覧ページ・個人登録ページ用。パスワード不要、公開ボタンを押したものだけ）
@@ -1668,4 +1670,74 @@ function setupStorage() {
 
 function json_(o) {
   return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);
+}
+
+// ---- 聖剣シミュレーション「条件を選ぶ版」の共有保存 ----
+var HOLY_MAX = 100;
+var HOLY_FAC = ["右修道院", "右上修道院", "左下修道院", "左修道院", "厩舎", "鐘楼", "傭兵駐屯地", "教化の間", "聖域1", "聖域2", "祭壇"];
+var HOLY_MODES = ["contest", "enemy", "us"];
+var HOLY_STS = ["S1", "S5", "S4", "S3"];
+
+function holyClean_(x) {
+  var name = clip_(x && x.name, 40);
+  if (!name) return null;
+  var sts = (Array.isArray(x.sts) ? x.sts : [x.st]).filter(function(v) { return HOLY_STS.indexOf(v) >= 0; });
+  if (!sts.length) return null;
+  var pt = {};
+  for (var i = 0; i < HOLY_FAC.length; i++) {
+    var m = x.pt && x.pt[HOLY_FAC[i]];
+    pt[HOLY_FAC[i]] = HOLY_MODES.indexOf(m) >= 0 ? m : "enemy";
+  }
+  return { name: name, sts: sts, late: x.late !== false, pt: pt, updatedAt: new Date().toISOString() };
+}
+
+function holyPatterns_(token, p) {
+  var cache = CacheService.getScriptCache();
+  var minuteKey = "holy_" + Math.floor(Date.now() / 60000);
+  var count = Number(cache.get(minuteKey) || 0);
+  if (count >= SELF_LIMIT_PER_MIN) return { ok: false, status: 429, error: "混み合っています。1分ほど待ってからもう一度押してください" };
+  cache.put(minuteKey, String(count + 1), 120);
+
+  if (p.action === "holyPatternsGet") {
+    var f0 = readFile_(token);
+    if (!f0.ok) return f0;
+    return { ok: true, patterns: f0.data.holyPatterns || [] };
+  }
+
+  var lock = LockService.getScriptLock();
+  if (!lock.tryLock(30000)) return { ok: false, status: 503, error: "混み合っています。少し待ってからもう一度押してください" };
+  try {
+    for (var attempt = 0; attempt < 3; attempt++) {
+      var f = readFile_(token);
+      if (!f.ok) return f;
+      var d = f.data;
+      var list = d.holyPatterns || [];
+      if (p.action === "holyPatternsSave") {
+        var rec = holyClean_(p.pattern);
+        if (!rec) return { ok: false, status: 400, error: "パターンの内容が正しくありません" };
+        var idx = -1;
+        for (var i = 0; i < list.length; i++) if (list[i].name === rec.name) idx = i;
+        if (idx >= 0) list[idx] = rec;
+        else {
+          if (list.length >= HOLY_MAX) return { ok: false, status: 400, error: "保存できるのは " + HOLY_MAX + " 件までです" };
+          list.push(rec);
+        }
+      } else if (p.action === "holyPatternsDelete") {
+        var nm = clip_(p.name, 40);
+        list = list.filter(function(x) { return x.name !== nm; });
+      } else if (p.action === "holyPatternsClear") {
+        list = [];
+      } else {
+        return { ok: false, status: 400, error: "不明な操作です" };
+      }
+      d.holyPatterns = list;
+      d.updated = new Date().toISOString();
+      var w = writeFile_(token, d, f.sha, "Holy sword custom patterns " + p.action);
+      if (w.ok) return { ok: true, patterns: list };
+      if (w.status !== 409 && w.status !== 422) return w;
+    }
+    return { ok: false, status: 409, error: "混み合っています。もう一度押してください" };
+  } finally {
+    lock.releaseLock();
+  }
 }
