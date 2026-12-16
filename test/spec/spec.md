@@ -654,3 +654,8 @@ URL: https://kenta-tools.github.io/kingshot-tools/tools/gold-calculator.html
 - 注意: データは非公式で、必ずしも正確とは限りません。精製黄金は期待値です。
 - **使い方の説明ページ**（tools/gold-calculator-guide.html、2026-11-16追加）：計算機の見出しの下の「使い方を見る（別タブで開きます）」リンクから開く、詳細版の使い方（3ステップ・結果の見方・実施日の選び方・注意）。単体のページで、検索に出ない設定（noindex）です。左メニューには出しません。
 - 元データ・作成スクリプト・テストは、リポジトリの外（キングショット\kingshot_tools\work\黄金計算機\）にあります。更新は、そこで作り直して tools/ に上書きコピーします。
+
+### 炎龍 第12エリア（759〜823鯖）ランキング（2026-12-16〜）
+- flame-dragon/flame-area12.html（flame-dragon-index.html の「Season 3」にカード）。759〜823鯖の65王国で、秘境の試練が2,900超の人を、秘境の試練・ペット・マスター・試練総合・闘技場・宝石・領主装備・研究で並べた総合ランキング。
+- 毎日 日本時間9:00に GitHub Actions（.github/workflows/flame-area12.yml → .github/scripts/flame_area12_refresh.py）で作り直す。取得に10分前後。**2026-12-20（日本時間）まで**で、翌日以降は何もせず最後の数字が残る。本番とテスト（test/flame-dragon/）の両方に出力。
+- 炎龍は連続した鯖範囲で分けるので「エリア」、「ブロック」は聖剣リーグ側の呼び方。
