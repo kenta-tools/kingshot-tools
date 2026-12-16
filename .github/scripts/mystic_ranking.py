@@ -296,7 +296,7 @@ HEAD = """<!DOCTYPE html>
 <meta charset="UTF-8">
 <meta name="robots" content="noindex, nofollow">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{scope}鯖 総合ランキング</title>
+<title>{scope_s} 総合ランキング</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@500;600;700&family=Work+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
@@ -409,13 +409,13 @@ BODY = """<body>
   {back_links}
   <div class="eyebrow-row">
     <span class="pill accent">Kingshot</span>
-    <span class="pill">鯖 {scope}</span>
+    <span class="pill">{scope_pill}</span>
     <span class="pill">データ更新: {fetched_at}</span>
   </div>
 
-  <h1>{scope}鯖 総合ランキング（API版）</h1>
+  <h1>{scope_s} 総合ランキング（API版）</h1>
   <p class="lede">
-    MightPulse API（<a href="https://api.mightpulse.com/">api.mightpulse.com</a>）から{scope}鯖の全{kid_count}王国分「秘境の試練」「マスター全体総力」「ペット」ランキングを直接取得し、<b>秘境の試練が{threshold:,}ステージを超える人</b>だけを抽出。3つの順位を合わせた<b>総合順位</b>で並べています。
+    MightPulse API（<a href="https://api.mightpulse.com/">api.mightpulse.com</a>）から{scope_s}の全{kid_count}王国分「秘境の試練」「マスター全体総力」「ペット」ランキングを直接取得し、<b>秘境の試練が{threshold:,}ステージを超える人</b>だけを抽出。3つの順位を合わせた<b>総合順位</b>で並べています。
   </p>
 
   <div class="stats">
@@ -476,7 +476,7 @@ BODY = """<body>
   </section>
 
   <footer>
-    出典：MightPulse API（<a href="https://api.mightpulse.com/">api.mightpulse.com</a>）/v1/kingdoms/{{kid}}/ranks エンドポイント（board=mystic_trial, master_power, pet_power）を{scope}鯖の全王国分取得・集計。データ更新日時: {fetched_at}。
+    出典：MightPulse API（<a href="https://api.mightpulse.com/">api.mightpulse.com</a>）/v1/kingdoms/{{kid}}/ranks エンドポイント（board=mystic_trial, master_power, pet_power）を{scope_s}の全王国分取得・集計。データ更新日時: {fetched_at}。
   </footer>
 
 </div>
@@ -566,6 +566,15 @@ def main():
         print("❌ --from/--to か --kids のどちらかを指定してください")
         return
 
+    # 表題用: ラベル指定時は「ラベル（範囲鯖）」、未指定時は「範囲鯖」（鯖の二重表記を避ける）
+    if args.kids:
+        scope_s = args.label or f"{len(kid_list)}王国"
+        scope_pill = scope_s if args.label else f"鯖 {scope}"
+    else:
+        rng = f"{args.kid_lo}〜{args.kid_hi}鯖"
+        scope_s = f"{args.label}（{rng}）" if args.label else f"{args.kid_lo}–{args.kid_hi}鯖"
+        scope_pill = args.label or f"鯖 {scope}"
+
     if not API_KEY:
         print("❌ MIGHTPULSE_API_KEY が .env に設定されていません。")
         return
@@ -597,9 +606,9 @@ def main():
             index_href = "../holy-sword-league-index.html" if args.season else "holy-sword-league-index.html"
             back_links_html = f'<a class="back-top" href="{depth_prefix}index.html">← TOP</a> <a class="back-top" href="{index_href}">← 聖剣リーグ ランキングまとめ</a>'
 
-    head = HEAD.format(scope=scope)
+    head = HEAD.format(scope=scope, scope_s=scope_s)
     body = BODY.format(
-        scope=scope, kid_count=len(kid_list),
+        scope=scope, scope_s=scope_s, scope_pill=scope_pill, kid_count=len(kid_list),
         threshold=args.threshold, people_count=len(people), alliance_count=len(alliance_list),
         table_rows=indent(table_rows, 4), mobile_rows=indent(mobile_rows, 6),
         alliance_cards=indent(alliance_cards, 6), truncate_note=truncate_note,
@@ -634,7 +643,7 @@ def main():
             index_path = os.path.join(SITE_DIR, "flame-dragon", "flame-dragon-index.html")
             season_label = f"Season {args.season}" if args.season else f"Season {next_season_number(index_path)}"
             href = filename
-            title = f"{scope}鯖 総合ランキング（API版）"
+            title = f"{scope_s} 総合ランキング（API版）"
             add_card_to_season_index(index_path, "flame-dragon/flame-dragon-index.html", season_label, title, desc, href, is_me=is_me)
         else:
             index_path = os.path.join(SITE_DIR, "holy-sword-league", "holy-sword-league-index.html")
