@@ -25,6 +25,7 @@ data_dir = os.path.join(root, ".github", "data", "flame-area12")
 os.makedirs(data_dir, exist_ok=True)
 PRIORITY_PATH = os.path.join(data_dir, "priority.json")
 ROSTER_PATH = os.path.join(data_dir, "roster.json")
+DATES_PATH = os.path.join(data_dir, "alliance_dates.json")
 
 
 def load_json(path):
@@ -67,6 +68,17 @@ def merge_with_freeze(raw, threshold, threshold_board="mystic_trial"):
         with open(ROSTER_PATH, "w", encoding="utf-8") as f:
             json.dump({"date": today, "tags": {str(r["gid"]): r["tag"] for r in results}}, f, ensure_ascii=False, indent=1)
         print(f"同盟の名簿を保存しました（{len(results)}人）")
+    # 同盟ごとの「同盟を固定した日付」。固定日（12/18）までは毎回その日付で更新、以降は最初に名簿に載った日付のまま（新しい同盟だけ載った日）
+    dates_old = (load_json(DATES_PATH) or {}).get("dates") or {}
+    dates = {}
+    for r in results:
+        t = r["tag"]
+        if today <= FREEZE_DATE:
+            dates[t] = today
+        else:
+            dates[t] = dates_old.get(t) or today
+    with open(DATES_PATH, "w", encoding="utf-8") as f:
+        json.dump({"dates": dates}, f, ensure_ascii=False, indent=1)
     # 次回の取得順のため、王国ごとの「最上位同盟の順位」を保存（同盟順位は、同盟ごとの最上位メンバーの総合順位順）
     best_by_tag = {}
     for r in sorted(results, key=lambda x: x["rank"]):
@@ -91,6 +103,29 @@ mr.main()
 if not os.path.exists(out):
     print("❌ 出力ファイルができませんでした。")
     sys.exit(1)
+# 同盟カードに「同盟固定 日付」を入れる
+import re  # noqa: E402
+import html as _html  # noqa: E402
+_dates = (load_json(DATES_PATH) or {}).get("dates") or {}
+with open(out, encoding="utf-8") as f:
+    _page = f.read()
+
+
+def _add_date(m):
+    tag = _html.unescape(m.group(2))
+    d = _dates.get(tag)
+    if not d or tag == "なし":
+        return m.group(0)
+    return m.group(1) + m.group(3) + '<br><span class="a-fixed">同盟固定 ' + d + "</span>" + m.group(4)
+
+
+_page, _n = re.subn(r'(<span class="tag">([^<]*)</span></div><span class="a-meta">)([^<]*)(</span>)', _add_date, _page)
+if "a-fixed" in _page and ".a-fixed{" not in _page:
+    _page = _page.replace("</style>", ".a-fixed{font-size:.85em;opacity:.8}\n</style>", 1)
+with open(out, "w", encoding="utf-8", newline="") as f:
+    f.write(_page)
+print(f"同盟カードに固定日を入れました: {_n}件")
+
 test_out = os.path.join(root, "test", "flame-dragon", "flame-area12.html")
 os.makedirs(os.path.dirname(test_out), exist_ok=True)
 shutil.copyfile(out, test_out)
