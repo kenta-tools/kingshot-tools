@@ -13,7 +13,7 @@ from datetime import datetime, timezone, timedelta
 
 STOP_DATE = "2026-12-20"    # この日まで更新する（含む）
 FREEZE_DATE = "2026-12-18"  # この日の実行までは同盟を反映。翌日以降は同盟を固定
-TWO_PHASE_FROM = "2026-12-19"  # この日から「試練を先に全部取得→基準を超えた人のいる王国だけ他のランキングを取得」にする
+TWO_PHASE_FROM = "2026-12-18"  # この日から「試練を先に全部取得→基準を超えた人のいる王国だけ他のランキングを取得」にする
 THRESHOLD = 2900  # 試練のステージ数の基準（mystic_ranking.py の既定と同じ）
 JST = timezone(timedelta(hours=9))
 today = datetime.now(JST).strftime("%Y-%m-%d")
@@ -88,7 +88,9 @@ def fetch_all_prioritized(kid_list):
 def merge_with_freeze(raw, threshold, threshold_board="mystic_trial"):
     results, counts = _orig_merge(raw, threshold, threshold_board)
     roster = load_json(ROSTER_PATH)
-    if today > FREEZE_DATE and roster:
+    # ローカルPCで9:00ちょうどに取った名簿（snapshot_at あり）がある日は、それを使って同盟を揃える
+    use_frozen = bool(roster) and (today > FREEZE_DATE or bool(roster.get("snapshot_at")))
+    if use_frozen:
         frozen = roster.get("tags") or {}
         n = 0
         for r in results:
@@ -107,7 +109,7 @@ def merge_with_freeze(raw, threshold, threshold_board="mystic_trial"):
     for r in results:
         t = r["tag"]
         now_s = datetime.now(JST).strftime("%Y-%m-%d %H:%M")  # 日本時間（取得が終わった時刻）
-        if today <= FREEZE_DATE:
+        if today <= FREEZE_DATE and not (roster and roster.get("snapshot_at")):
             dates[t] = now_s
         else:
             dates[t] = dates_old.get(t) or now_s
