@@ -147,6 +147,20 @@ def save_priority(block_id, people):
         json.dumps({"kid_priority": kid_pri}, ensure_ascii=False, indent=1), encoding="utf-8")
 
 
+class RateLimiter:
+    """1分あたり max_calls 回まで待ち無しで進め、超えそうなときだけ待つ（429が返ったら取得側が待って再試行）"""
+    def __init__(self, max_calls=60, window=60.0):
+        self.max_calls, self.window, self.times = max_calls, window, []
+
+    def wait(self):
+        import time as _t
+        now = _t.monotonic()
+        self.times = [x for x in self.times if now - x < self.window]
+        if len(self.times) >= self.max_calls:
+            _t.sleep(max(0.0, self.window - (now - self.times[0])) + 0.2)
+        self.times.append(_t.monotonic())
+
+
 def fetch_two_phase(kid_list, priority=None, roster=None):
     """1) 秘境の試練を全王国分取得（上位同盟のいる王国から）。2) 対象の王国だけ、残りのランキングを取得。
     対象: roster が無ければ、基準を超えた人がいる王国。roster があれば、名簿の人が試練に載っている王国と名簿の王国。"""
@@ -154,7 +168,9 @@ def fetch_two_phase(kid_list, priority=None, roster=None):
     ordered = sorted(kid_list, key=lambda k: (priority.get(str(k), 10**6), k))
     other_boards = [b for b in list(BOARD_KEYS) + list(EXTRA_BOARDS) if b != "mystic_trial"]
     raw, truncated = {}, []
+    limiter = RateLimiter()
     for kid in ordered:
+        limiter.wait()  # 60回までは待たず、超えそうなときだけ待つ
         data = get(f"/kingdoms/{kid}/ranks", {"board": "mystic_trial", "limit": 100})
         rows = data.get("board", {}).get("rows", []) if data and data.get("ok") else []
         if len(rows) == 100:
@@ -162,7 +178,6 @@ def fetch_two_phase(kid_list, priority=None, roster=None):
         raw[kid] = {"mystic_trial": rows}
         for b in other_boards:
             raw[kid][b] = []
-        time.sleep(1.15)  # 1キー60回/分の制限（429）に収まる間隔
     print(f"フェーズ1（秘境の試練）完了: {len(ordered)}王国")
     if roster is None:
         targets = [k for k in ordered if any(r.get("score", 0) > THRESHOLD for r in raw[k]["mystic_trial"])]

@@ -47,12 +47,28 @@ _orig_fetch_all = mr.fetch_all
 _orig_merge = mr.merge_and_rank
 
 
+class RateLimiter:
+    """1分あたり max_calls 回まで待ち無しで進め、超えそうなときだけ待つ（429が返ったら取得側が待って再試行）"""
+    def __init__(self, max_calls=60, window=60.0):
+        self.max_calls, self.window, self.times = max_calls, window, []
+
+    def wait(self):
+        import time as _t
+        now = _t.monotonic()
+        self.times = [x for x in self.times if now - x < self.window]
+        if len(self.times) >= self.max_calls:
+            _t.sleep(max(0.0, self.window - (now - self.times[0])) + 0.2)
+        self.times.append(_t.monotonic())
+
+
 def fetch_two_phase(ordered):
     """1) 秘境の試練を全王国分取得 → 基準を超えた人がいる王国を決める。2) その王国だけ、残りのランキングを取得。結果は従来と同じ。"""
     import time
     raw, truncated = {}, []
     other_boards = [b for b in list(mr.BOARD_KEYS) + list(mr.EXTRA_BOARDS) if b != "mystic_trial"]
+    limiter = RateLimiter()
     for kid in ordered:
+        limiter.wait()  # 60回までは待たず、超えそうなときだけ待つ
         data = mr.get(f"/kingdoms/{kid}/ranks", {"board": "mystic_trial", "limit": 100})
         rows = data.get("board", {}).get("rows", []) if data and data.get("ok") else []
         if len(rows) == 100:
@@ -60,7 +76,6 @@ def fetch_two_phase(ordered):
         raw[kid] = {"mystic_trial": rows}
         for b in other_boards:
             raw[kid][b] = []
-        time.sleep(0.3)
     PHASE1_DONE["at"] = datetime.now(JST).strftime("%Y-%m-%d %H:%M")  # 同盟を読み取り終えた時刻
     print(f"フェーズ1（秘境の試練）完了: {len(ordered)}王国")
     targets = [k for k in ordered if any(r.get("score", 0) > THRESHOLD for r in raw[k]["mystic_trial"])]

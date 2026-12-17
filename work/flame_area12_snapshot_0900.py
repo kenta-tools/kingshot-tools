@@ -14,6 +14,20 @@ sys.path.insert(0, os.path.join(root, ".github", "scripts"))
 import mystic_ranking as mr
 sys.stdout.reconfigure(line_buffering=True, encoding="utf-8")
 
+class RateLimiter:
+    """1分あたり max_calls 回まで待ち無しで進め、超えそうなときだけ待つ（429が返ったら取得側が待って再試行）"""
+    def __init__(self, max_calls=60, window=60.0):
+        self.max_calls, self.window, self.times = max_calls, window, []
+
+    def wait(self):
+        import time as _t
+        now = _t.monotonic()
+        self.times = [x for x in self.times if now - x < self.window]
+        if len(self.times) >= self.max_calls:
+            _t.sleep(max(0.0, self.window - (now - self.times[0])) + 0.2)
+        self.times.append(_t.monotonic())
+
+
 day, hm = sys.argv[1], sys.argv[2]
 target = datetime.strptime(f"{day} {hm}", "%Y-%m-%d %H:%M")
 while datetime.now() < target:
@@ -27,13 +41,14 @@ except Exception:
     pri = {}
 order = sorted(range(759, 824), key=lambda k: (pri.get(str(k), 10**6), k))
 print("取得順:", order[:8], "…")
+limiter = RateLimiter()
 for kid in order:
+    limiter.wait()  # 60回までは待たず、超えそうなときだけ待つ
     d = mr.get(f"/kingdoms/{kid}/ranks", {"board": "mystic_trial", "limit": 100})
     rows = d.get("board", {}).get("rows", []) if d and d.get("ok") else []
     for r in rows:
         if r.get("score", 0) > 2900:
             tags[str(r["governor_id"])] = r.get("alliance_abbr") or "なし"
-    time.sleep(0.3)
 end = datetime.now()
 print("取得終了", end.strftime("%H:%M:%S"), f"{len(tags)}人 / {len(set(tags.values()))}同盟")
 data_dir = os.path.join(root, ".github", "data", "flame-area12")

@@ -16,23 +16,38 @@ sys.path.insert(0, os.path.join(root, ".github", "scripts"))
 import holy_sword_s2_refresh as hs
 sys.stdout.reconfigure(line_buffering=True, encoding="utf-8")
 
+class RateLimiter:
+    """1分あたり max_calls 回まで待ち無しで進め、超えそうなときだけ待つ（429が返ったら取得側が待って再試行）"""
+    def __init__(self, max_calls=60, window=60.0):
+        self.max_calls, self.window, self.times = max_calls, window, []
+
+    def wait(self):
+        import time as _t
+        now = _t.monotonic()
+        self.times = [x for x in self.times if now - x < self.window]
+        if len(self.times) >= self.max_calls:
+            _t.sleep(max(0.0, self.window - (now - self.times[0])) + 0.2)
+        self.times.append(_t.monotonic())
+
+
 day, hm = sys.argv[1], sys.argv[2]
 target = datetime.strptime(f"{day} {hm}", "%Y-%m-%d %H:%M")
 while datetime.now() < target:
     time.sleep(0.5)
 print("取得開始", datetime.now().strftime("%H:%M:%S"))
 stamp = target.strftime("%Y-%m-%d %H:%M")
+limiter = RateLimiter()  # 3ブロック合わせて1分60回まで
 for block_id, kid_list in hs.BLOCKS.items():
     pri = hs.load_priority(block_id)
     order = sorted(kid_list, key=lambda k: (pri.get(str(k), 10**6), k))
     people = []
     for kid in order:
+        limiter.wait()  # 60回までは待たず、超えそうなときだけ待つ
         d = hs.get(f"/kingdoms/{kid}/ranks", {"board": "mystic_trial", "limit": 100})
         rows = d.get("board", {}).get("rows", []) if d and d.get("ok") else []
         for r in rows:
             if r.get("score", 0) > hs.THRESHOLD:
                 people.append({"gid": r["governor_id"], "name": r["nick_name"], "tag": r.get("alliance_abbr") or "なし", "kid": r["kid"], "_s": r["score"]})
-        time.sleep(1.15)
     people.sort(key=lambda p: -p["_s"])
     roster = [{k: v for k, v in p.items() if k != "_s"} for p in people]
     hs.ROSTER_DIR.mkdir(parents=True, exist_ok=True)
