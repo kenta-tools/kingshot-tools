@@ -660,4 +660,5 @@ URL: https://kenta-tools.github.io/kingshot-tools/tools/gold-calculator.html
 - 毎日 日本時間9:00に GitHub Actions（.github/workflows/flame-area12.yml → .github/scripts/flame_area12_refresh.py）で作り直す。取得に10分前後。**2026-12-20（日本時間）まで**で、翌日以降は何もせず最後の数字が残る。本番とテスト（test/flame-dragon/）の両方に出力。
 - 取得順は、前回の結果で上位同盟のメンバーがいる王国から先（.github/data/flame-area12/priority.json）。同盟は、2026-12-18（日本時間）の実行までは最新を反映して名簿（roster.json）に保存し、12-19以降は名簿にある人の同盟を変えない（名前・数字は更新）。同盟カードには「同盟固定 日付 時刻（日本時間）」を表示（12-18までは更新した日時、以降は名簿に載った日時のまま。固定後に新しく出た同盟はその日の日付。.github/data/flame-area12/alliance_dates.json）。
 - 取得方法は、2026-12-19の実行から「秘境の試練を全王国分先に取得 → 基準（2,900）を超えた人がいる王国だけ、残りのランキングを取得」（結果は従来と同じ、API回数は約2割減。12-18までは従来どおり全ランキングを王国ごとに取得）。
+- 聖剣リーグも、次のシーズンから炎龍と同じ取得方法（スクリプト .github/scripts/holy_sword_s2_refresh.py）：①秘境の試練を全王国分先に取得（前回の結果で上位同盟のいる王国から。priority_block*.json）→②対象の王国だけ残りのランキングを取得。同盟名簿は、固定日時（日本時間）ちょうどに work\holy_sword_snapshot.py（このPCで実行）で先に取って .github/data/<シーズン>/block*.json に保存すると、以降の自動更新は「名簿固定・数字だけ更新」で動く。固定する日時は別途連携して決める。
 - 炎龍は連続した鯖範囲で分けるので「エリア」、「ブロック」は聖剣リーグ側の呼び方。

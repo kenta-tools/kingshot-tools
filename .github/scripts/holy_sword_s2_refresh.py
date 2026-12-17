@@ -125,6 +125,64 @@ def fetch_all(kid_list):
     return raw, truncated
 
 
+def load_priority(block_id):
+    """前回の結果で「上位同盟のメンバーがいる王国」ほど小さい数。取得をその王国から先にするため"""
+    try:
+        return json.loads((ROSTER_DIR / f"priority_block{block_id}.json").read_text(encoding="utf-8")).get("kid_priority") or {}
+    except Exception:
+        return {}
+
+
+def save_priority(block_id, people):
+    best_by_tag = {}
+    for p in sorted(people, key=lambda x: x["rank"]):
+        best_by_tag.setdefault(p["tag"], p["rank"])
+    order = {t: i + 1 for i, t in enumerate(sorted(best_by_tag, key=lambda t: best_by_tag[t]))}
+    kid_pri = {}
+    for p in people:
+        k = str(p["kid"])
+        kid_pri[k] = min(kid_pri.get(k, 10**6), order[p["tag"]])
+    ROSTER_DIR.mkdir(parents=True, exist_ok=True)
+    (ROSTER_DIR / f"priority_block{block_id}.json").write_text(
+        json.dumps({"kid_priority": kid_pri}, ensure_ascii=False, indent=1), encoding="utf-8")
+
+
+def fetch_two_phase(kid_list, priority=None, roster=None):
+    """1) 秘境の試練を全王国分取得（上位同盟のいる王国から）。2) 対象の王国だけ、残りのランキングを取得。
+    対象: roster が無ければ、基準を超えた人がいる王国。roster があれば、名簿の人が試練に載っている王国と名簿の王国。"""
+    priority = priority or {}
+    ordered = sorted(kid_list, key=lambda k: (priority.get(str(k), 10**6), k))
+    other_boards = [b for b in list(BOARD_KEYS) + list(EXTRA_BOARDS) if b != "mystic_trial"]
+    raw, truncated = {}, []
+    for kid in ordered:
+        data = get(f"/kingdoms/{kid}/ranks", {"board": "mystic_trial", "limit": 100})
+        rows = data.get("board", {}).get("rows", []) if data and data.get("ok") else []
+        if len(rows) == 100:
+            truncated.append((kid, "mystic_trial"))
+        raw[kid] = {"mystic_trial": rows}
+        for b in other_boards:
+            raw[kid][b] = []
+        time.sleep(1.15)  # 1キー60回/分の制限（429）に収まる間隔
+    print(f"フェーズ1（秘境の試練）完了: {len(ordered)}王国")
+    if roster is None:
+        targets = [k for k in ordered if any(r.get("score", 0) > THRESHOLD for r in raw[k]["mystic_trial"])]
+    else:
+        gids = {r["gid"] for r in roster}
+        rkids = {r["kid"] for r in roster}
+        targets = [k for k in ordered if k in rkids or any(r.get("governor_id") in gids for r in raw[k]["mystic_trial"])]
+    print(f"フェーズ2: {len(targets)}王国だけ、残りのランキングを取得します")
+    for kid in targets:
+        for b in other_boards:
+            data = get(f"/kingdoms/{kid}/ranks", {"board": b, "limit": 100})
+            rows = data.get("board", {}).get("rows", []) if data and data.get("ok") else []
+            if len(rows) == 100 and b in BOARD_KEYS:
+                truncated.append((kid, b))
+            raw[kid][b] = rows
+            time.sleep(1.15)
+        print(f"kid={kid} done")
+    return raw, truncated
+
+
 def merge_and_rank(raw, threshold, threshold_board="mystic_trial"):
     """全員の中から閾値を超える人だけを抽出し、総合順位をつける（新規メンバー確定時＝初回実行専用）"""
     people = {}
@@ -578,9 +636,10 @@ def do_full(block_id, kid_list):
     """初回実行（名簿確定日）: 通常どおり取得・抽出し、名簿スナップショットを保存する"""
     label = f"第{block_id}ブロック"
     print(f"📡 {label}（{len(kid_list)}王国）× 3ボードを取得します（初回・名簿を確定）...")
-    raw, truncated = fetch_all(kid_list)
+    raw, truncated = fetch_two_phase(kid_list, priority=load_priority(block_id))
     people, counts = merge_and_rank(raw, THRESHOLD, THRESHOLD_BOARD)
     print(f"抽出: {len(people)}人")
+    save_priority(block_id, people)
 
     roster = [{"gid": p["gid"], "name": p["name"], "tag": p["tag"], "kid": p["kid"]} for p in people]
     roster_path = ROSTER_DIR / f"block{block_id}.json"
@@ -595,7 +654,7 @@ def do_scores_only(block_id, kid_list, roster):
     """2回目以降: 名簿はそのまま、スコアだけ再取得して順位を出し直す"""
     label = f"第{block_id}ブロック"
     print(f"📡 {label}（{len(kid_list)}王国）× 3ボードを取得します（名簿は固定、スコアのみ更新）...")
-    raw, truncated = fetch_all(kid_list)
+    raw, truncated = fetch_two_phase(kid_list, priority=load_priority(block_id), roster=roster)
 
     current = {}
     latest_name = {}
@@ -635,6 +694,7 @@ def do_scores_only(block_id, kid_list, roster):
 
     people, counts = rank_people(frozen)
     print(f"対象: {len(people)}人（名簿固定）")
+    save_priority(block_id, people)
     write_report(block_id, label, kid_list, people, truncated, is_first=False)
 
 
