@@ -1,5 +1,5 @@
 # 炎龍 第12エリア（759〜823鯖）ランキングの自動更新。毎日 日本時間9:00。2026-12-20（日本時間）まで。
-# 中身は .github/scripts/flame_area12_refresh.py（停止日はそこで判定。過ぎたら何もしない）
+# 中身は .github/scripts/flame_area12_refresh.py（停止日・同盟固定日はそこで判定。上位同盟のいる王国から先に取得）
 name: 炎龍 第12エリア 自動更新
 
 on:
@@ -27,7 +27,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add flame-dragon/flame-area12.html test/flame-dragon/flame-area12.html
+          git add flame-dragon/flame-area12.html test/flame-dragon/flame-area12.html .github/data/flame-area12
           if git diff --cached --quiet; then
             echo "変更なし"
           else
