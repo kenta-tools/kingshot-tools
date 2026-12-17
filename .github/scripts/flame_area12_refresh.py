@@ -101,18 +101,13 @@ def merge_with_freeze(raw, threshold, threshold_board="mystic_trial"):
         print(f"同盟を固定しました（名簿の同盟に置き換え: {n}人）")
     elif today <= FREEZE_DATE or not roster:
         with open(ROSTER_PATH, "w", encoding="utf-8") as f:
-            json.dump({"date": today, "tags": {str(r["gid"]): r["tag"] for r in results}}, f, ensure_ascii=False, indent=1)
+            json.dump({"date": today, "saved_at": datetime.now(JST).strftime("%Y-%m-%d %H:%M"), "tags": {str(r["gid"]): r["tag"] for r in results}}, f, ensure_ascii=False, indent=1)
         print(f"同盟の名簿を保存しました（{len(results)}人）")
-    # 同盟ごとの「同盟を固定した日付」。固定日（12/18）までは毎回その日付で更新、以降は最初に名簿に載った日付のまま（新しい同盟だけ載った日）
-    dates_old = (load_json(DATES_PATH) or {}).get("dates") or {}
-    dates = {}
-    for r in results:
-        t = r["tag"]
-        now_s = datetime.now(JST).strftime("%Y-%m-%d %H:%M")  # 日本時間（取得が終わった時刻）
-        if today <= FREEZE_DATE and not (roster and roster.get("snapshot_at")):
-            dates[t] = now_s
-        else:
-            dates[t] = dates_old.get(t) or now_s
+    # 同盟ごとに表示する日時 ＝ 名簿を固定した日時（名簿の snapshot_at、無ければ保存した日時）。名簿に無い同盟は None（「名簿外」と表示）
+    roster2 = load_json(ROSTER_PATH) or {}
+    fixed_at = roster2.get("snapshot_at") or roster2.get("saved_at") or roster2.get("date")
+    in_roster = set((roster2.get("tags") or {}).values())
+    dates = {r["tag"]: (fixed_at if r["tag"] in in_roster else None) for r in results}
     with open(DATES_PATH, "w", encoding="utf-8") as f:
         json.dump({"dates": dates}, f, ensure_ascii=False, indent=1)
     # 次回の取得順のため、王国ごとの「最上位同盟の順位」を保存（同盟順位は、同盟ごとの最上位メンバーの総合順位順）
@@ -149,10 +144,11 @@ with open(out, encoding="utf-8") as f:
 
 def _add_date(m):
     tag = _html.unescape(m.group(2))
-    d = _dates.get(tag)
-    if not d or tag == "なし":
+    if tag == "なし" or tag not in _dates:
         return m.group(0)
-    return m.group(1) + m.group(3) + '<br><span class="a-fixed">同盟固定 ' + d + "（日本時間）</span>" + m.group(4)
+    d = _dates.get(tag)
+    label = ("名簿固定 " + d + "（日本時間）") if d else "名簿外（固定後に登場）"
+    return m.group(1) + m.group(3) + '<br><span class="a-fixed">' + label + "</span>" + m.group(4)
 
 
 _page, _n = re.subn(r'(<span class="tag">([^<]*)</span></div><span class="a-meta">)([^<]*)(</span>)', _add_date, _page)
