@@ -668,5 +668,5 @@ URL: https://kenta-tools.github.io/kingshot-tools/tools/gold-calculator.html
 ### 炎龍 第12エリア（759〜823鯖）ランキング（2026-12-16〜）
 - flame-dragon/flame-area12.html（flame-dragon-index.html の「Season 3」にカード）。759〜823鯖の65王国で、秘境の試練が2,900超の人を、秘境の試練・ペット・マスター・試練総合・闘技場・宝石・領主装備・研究で並べた総合ランキング。
 - 毎日 日本時間9:00に GitHub Actions（.github/workflows/flame-area12.yml → .github/scripts/flame_area12_refresh.py）で作り直す。取得に10分前後。**2026-12-20（日本時間）まで**で、翌日以降は何もせず最後の数字が残る。本番とテスト（test/flame-dragon/）の両方に出力。
-- 取得順は、前回の結果で上位同盟のメンバーがいる王国から先（.github/data/flame-area12/priority.json）。同盟は、2026-12-18（日本時間）の実行までは最新を反映して名簿（roster.json）に保存し、12-19以降は名簿にある人の同盟を変えない（名前・数字は更新）。同盟カードには「同盟固定 日付」を表示（12-18までは更新日、以降は名簿に載った日付のまま。固定後に新しく出た同盟はその日の日付。.github/data/flame-area12/alliance_dates.json）。
+- 取得順は、前回の結果で上位同盟のメンバーがいる王国から先（.github/data/flame-area12/priority.json）。同盟は、2026-12-18（日本時間）の実行までは最新を反映して名簿（roster.json）に保存し、12-19以降は名簿にある人の同盟を変えない（名前・数字は更新）。同盟カードには「同盟固定 日付 時刻（日本時間）」を表示（12-18までは更新した日時、以降は名簿に載った日時のまま。固定後に新しく出た同盟はその日の日付。.github/data/flame-area12/alliance_dates.json）。
 - 炎龍は連続した鯖範囲で分けるので「エリア」、「ブロック」は聖剣リーグ側の呼び方。

@@ -73,10 +73,11 @@ def merge_with_freeze(raw, threshold, threshold_board="mystic_trial"):
     dates = {}
     for r in results:
         t = r["tag"]
+        now_s = datetime.now(JST).strftime("%Y-%m-%d %H:%M")  # 日本時間（取得が終わった時刻）
         if today <= FREEZE_DATE:
-            dates[t] = today
+            dates[t] = now_s
         else:
-            dates[t] = dates_old.get(t) or today
+            dates[t] = dates_old.get(t) or now_s
     with open(DATES_PATH, "w", encoding="utf-8") as f:
         json.dump({"dates": dates}, f, ensure_ascii=False, indent=1)
     # 次回の取得順のため、王国ごとの「最上位同盟の順位」を保存（同盟順位は、同盟ごとの最上位メンバーの総合順位順）
@@ -116,7 +117,7 @@ def _add_date(m):
     d = _dates.get(tag)
     if not d or tag == "なし":
         return m.group(0)
-    return m.group(1) + m.group(3) + '<br><span class="a-fixed">同盟固定 ' + d + "</span>" + m.group(4)
+    return m.group(1) + m.group(3) + '<br><span class="a-fixed">同盟固定 ' + d + "（日本時間）</span>" + m.group(4)
 
 
 _page, _n = re.subn(r'(<span class="tag">([^<]*)</span></div><span class="a-meta">)([^<]*)(</span>)', _add_date, _page)
