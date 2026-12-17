@@ -13,6 +13,8 @@ from datetime import datetime, timezone, timedelta
 
 STOP_DATE = "2026-12-20"    # この日まで更新する（含む）
 FREEZE_DATE = "2026-12-18"  # この日の実行までは同盟を反映。翌日以降は同盟を固定
+TWO_PHASE_FROM = "2026-12-19"  # この日から「試練を先に全部取得→基準を超えた人のいる王国だけ他のランキングを取得」にする
+THRESHOLD = 2900  # 試練のステージ数の基準（mystic_ranking.py の既定と同じ）
 JST = timezone(timedelta(hours=9))
 today = datetime.now(JST).strftime("%Y-%m-%d")
 if today > STOP_DATE:
@@ -44,11 +46,42 @@ _orig_fetch_all = mr.fetch_all
 _orig_merge = mr.merge_and_rank
 
 
+def fetch_two_phase(ordered):
+    """1) 秘境の試練を全王国分取得 → 基準を超えた人がいる王国を決める。2) その王国だけ、残りのランキングを取得。結果は従来と同じ。"""
+    import time
+    raw, truncated = {}, []
+    other_boards = [b for b in list(mr.BOARD_KEYS) + list(mr.EXTRA_BOARDS) if b != "mystic_trial"]
+    for kid in ordered:
+        data = mr.get(f"/kingdoms/{kid}/ranks", {"board": "mystic_trial", "limit": 100})
+        rows = data.get("board", {}).get("rows", []) if data and data.get("ok") else []
+        if len(rows) == 100:
+            truncated.append((kid, "mystic_trial"))
+        raw[kid] = {"mystic_trial": rows}
+        for b in other_boards:
+            raw[kid][b] = []
+        time.sleep(0.3)
+    print(f"フェーズ1（秘境の試練）完了: {len(ordered)}王国")
+    targets = [k for k in ordered if any(r.get("score", 0) > THRESHOLD for r in raw[k]["mystic_trial"])]
+    print(f"フェーズ2: 基準（{THRESHOLD}）を超えた人がいる{len(targets)}王国だけ、残りのランキングを取得します")
+    for kid in targets:
+        for b in other_boards:
+            data = mr.get(f"/kingdoms/{kid}/ranks", {"board": b, "limit": 100})
+            rows = data.get("board", {}).get("rows", []) if data and data.get("ok") else []
+            if len(rows) == 100 and b in mr.BOARD_KEYS:
+                truncated.append((kid, b))
+            raw[kid][b] = rows
+            time.sleep(0.3)
+        print(f"kid={kid} done")
+    return raw, truncated
+
+
 def fetch_all_prioritized(kid_list):
     pri = (load_json(PRIORITY_PATH) or {}).get("kid_priority") or {}
     ordered = sorted(kid_list, key=lambda k: (pri.get(str(k), 10**6), k))  # 上位同盟のいる王国から
     if pri:
         print("取得順（上位同盟のいる王国から）:", ordered[:10], "…")
+    if today >= TWO_PHASE_FROM:
+        return fetch_two_phase(ordered)
     return _orig_fetch_all(ordered)
 
 
