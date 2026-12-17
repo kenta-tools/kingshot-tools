@@ -42,6 +42,7 @@ os.environ["KS_SITE_DIR"] = root
 sys.path.insert(0, here)
 import mystic_ranking as mr  # noqa: E402
 
+PHASE1_DONE = {}
 _orig_fetch_all = mr.fetch_all
 _orig_merge = mr.merge_and_rank
 
@@ -60,6 +61,7 @@ def fetch_two_phase(ordered):
         for b in other_boards:
             raw[kid][b] = []
         time.sleep(0.3)
+    PHASE1_DONE["at"] = datetime.now(JST).strftime("%Y-%m-%d %H:%M")  # 同盟を読み取り終えた時刻
     print(f"フェーズ1（秘境の試練）完了: {len(ordered)}王国")
     targets = [k for k in ordered if any(r.get("score", 0) > THRESHOLD for r in raw[k]["mystic_trial"])]
     print(f"フェーズ2: 基準（{THRESHOLD}）を超えた人がいる{len(targets)}王国だけ、残りのランキングを取得します")
@@ -101,7 +103,7 @@ def merge_with_freeze(raw, threshold, threshold_board="mystic_trial"):
         print(f"同盟を固定しました（名簿の同盟に置き換え: {n}人）")
     elif today <= FREEZE_DATE or not roster:
         with open(ROSTER_PATH, "w", encoding="utf-8") as f:
-            json.dump({"date": today, "saved_at": datetime.now(JST).strftime("%Y-%m-%d %H:%M"), "tags": {str(r["gid"]): r["tag"] for r in results}}, f, ensure_ascii=False, indent=1)
+            json.dump({"date": today, "saved_at": PHASE1_DONE.get("at") or datetime.now(JST).strftime("%Y-%m-%d %H:%M"), "tags": {str(r["gid"]): r["tag"] for r in results}}, f, ensure_ascii=False, indent=1)
         print(f"同盟の名簿を保存しました（{len(results)}人）")
     # 同盟ごとに表示する日時 ＝ 名簿を固定した日時（名簿の snapshot_at、無ければ保存した日時）。名簿に無い同盟は None（「名簿外」と表示）
     roster2 = load_json(ROSTER_PATH) or {}
