@@ -172,6 +172,7 @@ _page, _n = re.subn(r'(<span class="tag">([^<]*)</span>(?: <span class="me-tag">
 if "a-fixed" in _page and ".a-fixed{" not in _page:
     _page = _page.replace("</style>", ".a-fixed{font-size:.85em;opacity:.8}\n</style>", 1)
 _STK = """<style>
+.page{ max-width:min(1600px,100%); }
 .desktop-only table .stk{ position:sticky; z-index:5; }
 .desktop-only thead th.stk{ z-index:12; }
 .desktop-only tbody tr:not(.row-me) td.stk{ background:var(--surface); }
