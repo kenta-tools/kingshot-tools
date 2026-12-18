@@ -617,7 +617,7 @@ def main():
         threshold=args.threshold, people_count=len(people), alliance_count=len(alliance_list),
         table_rows=indent(table_rows, 4), mobile_rows=indent(mobile_rows, 6),
         alliance_cards=indent(alliance_cards, 6), truncate_note=truncate_note,
-        today=jst_today().isoformat(), fetched_at=datetime.now(timezone(timedelta(hours=9))).strftime("%Y-%m-%d %H:%M")  # Actions はUTCなので日本時間にそろえる, back_links=back_links_html,
+        today=jst_today().isoformat(), fetched_at=datetime.now(timezone(timedelta(hours=9))).strftime("%Y-%m-%d %H:%M"), back_links=back_links_html,  # fetched_at は日本時間（Actions はUTC）
     )
 
     if args.out:
