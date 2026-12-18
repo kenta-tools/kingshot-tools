@@ -603,7 +603,7 @@ def main():
 
     # TOP・カテゴリ一覧への戻りリンク（--outでの任意パス指定時は深さが読めないので付けない）
     back_links_html = ""
-    if not args.out:
+    if not args.out or os.path.dirname(os.path.abspath(args.out)) == os.path.join(SITE_DIR, "flame-dragon"):  # Actions では flame-dragon フォルダ直下に出すので、戻りリンクを付ける
         if category == "flame-dragon":
             back_links_html = '<a class="back-top" href="../index.html">← TOP</a> <a class="back-top" href="flame-dragon-index.html">← 炎龍 ランキングまとめ</a>'
         else:
