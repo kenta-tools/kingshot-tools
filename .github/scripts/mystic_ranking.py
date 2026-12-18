@@ -20,7 +20,7 @@ import html as H
 import urllib.request
 import urllib.error
 from pathlib import Path
-from datetime import date, datetime
+from datetime import date, datetime, timezone, timedelta
 try:
     from dotenv import load_dotenv
 except ImportError:  # GitHub Actions には dotenv が無い（環境変数を直接使う）
@@ -612,7 +612,7 @@ def main():
         threshold=args.threshold, people_count=len(people), alliance_count=len(alliance_list),
         table_rows=indent(table_rows, 4), mobile_rows=indent(mobile_rows, 6),
         alliance_cards=indent(alliance_cards, 6), truncate_note=truncate_note,
-        today=date.today().isoformat(), fetched_at=datetime.now().strftime("%Y-%m-%d %H:%M"), back_links=back_links_html,
+        today=date.today().isoformat(), fetched_at=datetime.now(timezone(timedelta(hours=9))).strftime("%Y-%m-%d %H:%M")  # Actions はUTCなので日本時間にそろえる, back_links=back_links_html,
     )
 
     if args.out:
