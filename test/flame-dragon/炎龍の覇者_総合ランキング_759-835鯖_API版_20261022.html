@@ -170,6 +170,8 @@
   @media (min-width:640px){ .alliance-grid{ grid-template-columns:1fr 1fr; } }
   @media (min-width:1000px){ .alliance-grid{ grid-template-columns:repeat(3,1fr); } }
   @media (min-width:1300px){ .alliance-grid{ grid-template-columns:repeat(4,1fr); } }
+  .m-stats{ flex-shrink:1; max-width:100%; overflow-wrap:anywhere; }
+  @media (min-width:1000px){ .m-stats{ flex-basis:100%; text-align:left; margin-left:0; } }
   .a-card{ background:var(--surface); border:1px solid var(--border); border-radius:12px; box-shadow:var(--shadow); overflow:hidden; }
   .a-head{ display:flex; align-items:center; justify-content:space-between; gap:10px; padding:10px 12px; background:var(--surface-2); border-bottom:1px solid var(--border); }
   .a-head-left{ display:flex; align-items:center; gap:8px; }
