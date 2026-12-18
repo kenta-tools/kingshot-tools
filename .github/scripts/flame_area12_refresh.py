@@ -168,7 +168,7 @@ def _add_date(m):
     return m.group(1) + m.group(3) + '<br><span class="a-fixed">' + label + "</span>" + m.group(4)
 
 
-_page, _n = re.subn(r'(<span class="tag">([^<]*)</span></div><span class="a-meta">)([^<]*)(</span>)', _add_date, _page)
+_page, _n = re.subn(r'(<span class="tag">([^<]*)</span>(?: <span class="me-tag">[^<]*</span>)?</div><span class="a-meta">)([^<]*)(</span>)', _add_date, _page)
 if "a-fixed" in _page and ".a-fixed{" not in _page:
     _page = _page.replace("</style>", ".a-fixed{font-size:.85em;opacity:.8}\n</style>", 1)
 with open(out, "w", encoding="utf-8", newline="") as f:
