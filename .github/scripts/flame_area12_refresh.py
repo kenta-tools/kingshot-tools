@@ -171,6 +171,30 @@ def _add_date(m):
 _page, _n = re.subn(r'(<span class="tag">([^<]*)</span>(?: <span class="me-tag">[^<]*</span>)?</div><span class="a-meta">)([^<]*)(</span>)', _add_date, _page)
 if "a-fixed" in _page and ".a-fixed{" not in _page:
     _page = _page.replace("</style>", ".a-fixed{font-size:.85em;opacity:.8}\n</style>", 1)
+_STK = """<style>
+.desktop-only table .stk{ position:sticky; z-index:5; }
+.desktop-only thead th.stk{ z-index:12; }
+.desktop-only tbody tr:not(.row-me) td.stk{ background:var(--surface); }
+.desktop-only tbody tr:hover td.stk{ background:var(--surface-2); }
+.desktop-only table .stk-last{ box-shadow:2px 0 0 var(--border); }
+</style>
+<script>
+(function(){
+  var t=document.querySelector('.desktop-only table'); if(!t) return;
+  var N=5;
+  function fix(){
+    var ths=t.querySelectorAll('thead th'); var left=[],x=0;
+    for(var i=0;i<N;i++){ left.push(x); x+=ths[i].getBoundingClientRect().width; }
+    t.querySelectorAll('tr').forEach(function(tr){
+      for(var i=0;i<N;i++){ var c=tr.children[i]; if(!c) continue; c.classList.add('stk'); c.style.left=left[i]+'px'; if(i==N-1) c.classList.add('stk-last'); }
+    });
+  }
+  fix(); window.addEventListener('resize',fix); window.addEventListener('load',fix);
+})();
+</script>
+"""
+if "stk-last" not in _page:
+    _page = _page.replace("</body>", _STK + "</body>", 1)
 with open(out, "w", encoding="utf-8", newline="") as f:
     f.write(_page)
 print(f"同盟カードに固定日を入れました: {_n}件")
