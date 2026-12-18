@@ -162,6 +162,8 @@
   /* ---------- alliance cards ---------- */
   .alliance-grid{ display:grid; grid-template-columns:1fr; gap:12px; }
   @media (min-width:640px){ .alliance-grid{ grid-template-columns:1fr 1fr; } }
+  @media (min-width:1000px){ .alliance-grid{ grid-template-columns:repeat(3,1fr); } }
+  @media (min-width:1300px){ .alliance-grid{ grid-template-columns:repeat(4,1fr); } }
   .a-card{ background:var(--surface); border:1px solid var(--border); border-radius:12px; box-shadow:var(--shadow); overflow:hidden; }
   .a-head{ display:flex; align-items:center; justify-content:space-between; gap:10px; padding:10px 12px; background:var(--surface-2); border-bottom:1px solid var(--border); }
   .a-head-left{ display:flex; align-items:center; gap:8px; }

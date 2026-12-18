@@ -328,7 +328,7 @@ HEAD = """<!DOCTYPE html>
   }}
   *{{box-sizing:border-box;}}
   body{{ margin:0; background:var(--bg); color:var(--ink); font-family:"Work Sans","Yu Gothic UI","Hiragino Kaku Gothic ProN","Noto Sans JP",sans-serif; -webkit-font-smoothing:antialiased; }}
-  .page{{ max-width:900px; margin:0 auto; padding:28px 16px 80px; }}
+  .page{{ max-width:min(1600px,100%); margin:0 auto; padding:28px 16px 80px; }}
   .back-top{{ display:inline-block; font-size:13px; color:var(--ink-faint); text-decoration:none; margin-right:14px; margin-bottom:10px; }}
   .back-top:hover{{ text-decoration:underline; }}
   .eyebrow-row{{ display:flex; flex-wrap:wrap; gap:8px; margin-bottom:16px; }}
@@ -389,6 +389,8 @@ HEAD = """<!DOCTYPE html>
   .legend{{ font-family:"Rajdhani","Yu Gothic UI",sans-serif; font-size:0.76rem; color:var(--ink-faint); margin:0 0 14px; line-height:1.6; }}
   .alliance-grid{{ display:grid; grid-template-columns:1fr; gap:12px; }}
   @media (min-width:640px){{ .alliance-grid{{ grid-template-columns:1fr 1fr; }} }}
+  @media (min-width:1000px){{ .alliance-grid{{ grid-template-columns:repeat(3,1fr); }} }}
+  @media (min-width:1300px){{ .alliance-grid{{ grid-template-columns:repeat(4,1fr); }} }}
   .a-card{{ background:var(--surface); border:1px solid var(--border); border-radius:12px; box-shadow:var(--shadow); overflow:hidden; }}
   .a-card.me-alliance{{ border:1px solid var(--accent); box-shadow: 0 0 0 1px var(--accent), var(--shadow); }}
   .a-head{{ display:flex; align-items:center; justify-content:space-between; gap:10px; padding:10px 12px; background:var(--surface-2); border-bottom:1px solid var(--border); }}
