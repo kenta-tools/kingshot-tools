@@ -36,6 +36,11 @@ EXTRA_LABELS = [("radiant", "試練総合"), ("coliseum", "闘技場"), ("crysta
 EXTRA_SHORTS = [s for s, _ in EXTRA_LABELS]
 
 
+def jst_today():
+    """Actions はUTCなので、日付は日本時間で数える"""
+    return datetime.now(timezone(timedelta(hours=9))).date()
+
+
 def stage_text(entry):
     """score（例 10782）の先頭の桁を除いた数（782）の下1桁を枝番にして 78-2 と表す"""
     if not entry or entry.get("score") is None:
@@ -586,7 +591,7 @@ def add_card_to_season_index(index_path, season_label, title, desc, href, is_me=
         print(f"  ⚠ {index_path} が見つからないため、まとめページへのカード追加はスキップしました。")
         return
     text = Path(index_path).read_text(encoding="utf-8")
-    today = date.today().isoformat()
+    today = jst_today().isoformat()
     badge = '\n    <span class="me-badge">自分の鯖</span>' if is_me else ''
     card = (
         f'  <a class="tool-card" href="{href}">{badge}\n'
@@ -659,7 +664,7 @@ def do_full(block_id, kid_list):
     roster = [{"gid": p["gid"], "name": p["name"], "tag": p["tag"], "kid": p["kid"]} for p in people]
     roster_path = ROSTER_DIR / f"block{block_id}.json"
     roster_path.parent.mkdir(parents=True, exist_ok=True)
-    roster_path.write_text(json.dumps({"frozenAt": date.today().isoformat(), "roster": roster}, ensure_ascii=False, indent=2), encoding="utf-8")
+    roster_path.write_text(json.dumps({"frozenAt": jst_today().isoformat(), "roster": roster}, ensure_ascii=False, indent=2), encoding="utf-8")
     print(f"  💾 名簿スナップショットを保存: {roster_path}")
 
     write_report(block_id, label, kid_list, people, truncated, is_first=True)
@@ -748,7 +753,7 @@ def write_report(block_id, label, kid_list, people, truncated, is_first):
 
 
 def main():
-    today = date.today()
+    today = jst_today()
     # HSL_S2_FORCE=1: 動作確認用に名簿確定日より前でも実行する（本番ワークフローでは設定しない）
     if today < FREEZE_DATE and os.getenv("HSL_S2_FORCE") != "1":
         print(f"ℹ️ まだ名簿確定日（{FREEZE_DATE.isoformat()}）前なので、何もしません（今日: {today.isoformat()}）")

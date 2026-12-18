@@ -41,6 +41,11 @@ EXTRA_LABELS = [("radiant", "試練総合"), ("coliseum", "闘技場"), ("crysta
 EXTRA_SHORTS = [s for s, _ in EXTRA_LABELS]
 
 
+def jst_today():
+    """Actions はUTCなので、日付は日本時間で数える"""
+    return datetime.now(timezone(timedelta(hours=9))).date()
+
+
 def stage_text(entry):
     """score（例 10782）の先頭の桁を除いた数（782）の下1桁を枝番にして 78-2 と表す"""
     if not entry or entry.get("score") is None:
@@ -505,7 +510,7 @@ def add_card_to_season_index(index_path, label_prefix, season_label, title, desc
         print(f"  ⚠ {index_path} が見つからないため、まとめページへのカード追加はスキップしました。")
         return
     text = Path(index_path).read_text(encoding="utf-8")
-    today = date.today().isoformat()
+    today = jst_today().isoformat()
     badge = '\n    <span class="me-badge">自分の鯖</span>' if is_me else ''
     card = (
         f'  <a class="tool-card" href="{href}">{badge}\n'
@@ -594,7 +599,7 @@ def main():
         truncate_note = f"（{len(truncated)}件の王国×ボードで取得上限100件に達しており、取りこぼしの可能性があります）"
 
     event_prefix = "炎龍の覇者" if category == "flame-dragon" else "聖剣リーグ"
-    filename = f"{event_prefix}_総合ランキング_{file_scope}_API版_{date.today().strftime('%Y%m%d')}.html"
+    filename = f"{event_prefix}_総合ランキング_{file_scope}_API版_{jst_today().strftime('%Y%m%d')}.html"
 
     # TOP・カテゴリ一覧への戻りリンク（--outでの任意パス指定時は深さが読めないので付けない）
     back_links_html = ""
@@ -612,7 +617,7 @@ def main():
         threshold=args.threshold, people_count=len(people), alliance_count=len(alliance_list),
         table_rows=indent(table_rows, 4), mobile_rows=indent(mobile_rows, 6),
         alliance_cards=indent(alliance_cards, 6), truncate_note=truncate_note,
-        today=date.today().isoformat(), fetched_at=datetime.now(timezone(timedelta(hours=9))).strftime("%Y-%m-%d %H:%M")  # Actions はUTCなので日本時間にそろえる, back_links=back_links_html,
+        today=jst_today().isoformat(), fetched_at=datetime.now(timezone(timedelta(hours=9))).strftime("%Y-%m-%d %H:%M")  # Actions はUTCなので日本時間にそろえる, back_links=back_links_html,
     )
 
     if args.out:
