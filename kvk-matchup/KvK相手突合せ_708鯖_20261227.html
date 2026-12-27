@@ -120,7 +120,7 @@
     うちの上位12人を、初期状態では同じ順位同士（うちの1位 vs 相手の1位、2位 vs 2位…）で並べて各ボードの実数値をそのまま比較しています。
     「相手」欄のプルダウンで、組み合わせを自由に変更できます（変更するとその場で勝敗を再計算します）。
     ※各鯖の人数はAPIが1ボードあたり最大100人までしか返さない仕様のため、上位100人（秘境の試練ランキング基準）までの集計です。実際の在籍者数とは異なります。
-    
+    （このレポートは、紐づけたイベントが「完了」になるまで、名簿を固定したまま毎日9時に数値だけ自動更新されます）
   </p>
 
   <div class="event-box">
@@ -408,11 +408,11 @@
 
   <details class="prompt-box">
     <summary>🔁 プロンプトを表示（次のKvKで作り直すときに使う）</summary>
-    <pre>python kvk_matchup.py --opponent-kids 708 --opponent-label &quot;708鯖&quot;</pre>
+    <pre>python kvk_matchup.py --opponent-kids 708 --opponent-label &quot;708鯖&quot; --end-date 2027-01-02</pre>
   </details>
 
   <footer>
-    出典：MightPulse API（<a href="https://api.mightpulse.com/">api.mightpulse.com</a>）/v1/kingdoms/{kid}/ranks エンドポイント（board=mystic_trial, master_power, pet_power）をうち鯖・相手鯖それぞれで取得・集計。データ更新日時: 2026-12-27 09:12。このページは708鯖との突合せ記録として残しています。
+    出典：MightPulse API（<a href="https://api.mightpulse.com/">api.mightpulse.com</a>）/v1/kingdoms/{kid}/ranks エンドポイント（board=mystic_trial, master_power, pet_power）をうち鯖・相手鯖それぞれで取得・集計。データ更新日時: 2026-12-27 09:17。このページは708鯖との突合せ記録として残しています。
   </footer>
 
 </div>

@@ -1,0 +1,689 @@
+{
+  "eventId": null,
+  "endDate": "2027-01-02",
+  "filename": "KvK相手突合せ_708鯖_20261227.html",
+  "opponentLabel": "708鯖",
+  "ourKids": [
+    816
+  ],
+  "opponentKids": [
+    708
+  ],
+  "maxRows": 12,
+  "ourRoster": [
+    {
+      "gid": 100817042,
+      "name": "Jaguar",
+      "tag": "EGG",
+      "kid": 816
+    },
+    {
+      "gid": 138332424,
+      "name": "トランポリン",
+      "tag": "EGG",
+      "kid": 816
+    },
+    {
+      "gid": 118796952,
+      "name": "城焼担当",
+      "tag": "EGG",
+      "kid": 816
+    },
+    {
+      "gid": 115470561,
+      "name": "かむ・x・かむ",
+      "tag": "VRC",
+      "kid": 816
+    },
+    {
+      "gid": 113617167,
+      "name": "我が名はニャンタカ",
+      "tag": "VRC",
+      "kid": 816
+    },
+    {
+      "gid": 121025401,
+      "name": "kenta",
+      "tag": "EGG",
+      "kid": 816
+    },
+    {
+      "gid": 109246421,
+      "name": "HIMMEL",
+      "tag": "EGG",
+      "kid": 816
+    },
+    {
+      "gid": 118859786,
+      "name": "強欲ダルマ",
+      "tag": "666",
+      "kid": 816
+    },
+    {
+      "gid": 120126110,
+      "name": "あるた",
+      "tag": "EGG",
+      "kid": 816
+    },
+    {
+      "gid": 119159321,
+      "name": "忠犬担当",
+      "tag": "EGG",
+      "kid": 816
+    },
+    {
+      "gid": 110820167,
+      "name": "エﾉﾚモ",
+      "tag": "AWG",
+      "kid": 816
+    },
+    {
+      "gid": 121023024,
+      "name": "わいんがーᴱᴳᴳ",
+      "tag": "EGG",
+      "kid": 816
+    }
+  ],
+  "theirRoster": [
+    {
+      "gid": 107467156,
+      "name": "༒Ｒｅｓｏｌｖｅｒ༒",
+      "tag": "HOT",
+      "kid": 708
+    },
+    {
+      "gid": 77642639,
+      "name": "NickM",
+      "tag": "HOT",
+      "kid": 708
+    },
+    {
+      "gid": 103867570,
+      "name": "ĶřåmpØĐöm",
+      "tag": "ARK",
+      "kid": 708
+    },
+    {
+      "gid": 108499111,
+      "name": "Ｅｘｅｃｕｔｉｏｎｅｒ",
+      "tag": "ARK",
+      "kid": 708
+    },
+    {
+      "gid": 102770477,
+      "name": "Stewie McSnowbal",
+      "tag": "ARK",
+      "kid": 708
+    },
+    {
+      "gid": 107958429,
+      "name": "Supernova Horsey",
+      "tag": "ARK",
+      "kid": 708
+    },
+    {
+      "gid": 107794532,
+      "name": "iamsofakingdom",
+      "tag": "HOT",
+      "kid": 708
+    },
+    {
+      "gid": 108679272,
+      "name": "Disciple092",
+      "tag": "ARK",
+      "kid": 708
+    },
+    {
+      "gid": 109520742,
+      "name": "wow D TEACH",
+      "tag": "IVY",
+      "kid": 708
+    },
+    {
+      "gid": 107548902,
+      "name": "༒Ｎａｕｇｈｔｙ Ｈｕｎｔｅｒ༒",
+      "tag": "HOT",
+      "kid": 708
+    },
+    {
+      "gid": 78560308,
+      "name": "Admiral Grizzly",
+      "tag": "ARK",
+      "kid": 708
+    },
+    {
+      "gid": 109170666,
+      "name": "༒Ｋｉｍｂｅｒｌｙ༒",
+      "tag": "HOT",
+      "kid": 708
+    },
+    {
+      "gid": 107024888,
+      "name": "༒Ｈｅｌｄａｒｉｅｌ༒",
+      "tag": "HOT",
+      "kid": 708
+    },
+    {
+      "gid": 109897484,
+      "name": "Univers",
+      "tag": "IVY",
+      "kid": 708
+    },
+    {
+      "gid": 110513653,
+      "name": "Bat Cat",
+      "tag": "ARK",
+      "kid": 708
+    },
+    {
+      "gid": 107335825,
+      "name": "Bҽʅʅα",
+      "tag": "ARK",
+      "kid": 708
+    },
+    {
+      "gid": 112551300,
+      "name": "Gibbo",
+      "tag": "IVY",
+      "kid": 708
+    },
+    {
+      "gid": 109208906,
+      "name": "ABs",
+      "tag": "IVY",
+      "kid": 708
+    },
+    {
+      "gid": 110011894,
+      "name": "༒SANTA DANISH༒",
+      "tag": "IVY",
+      "kid": 708
+    },
+    {
+      "gid": 97411416,
+      "name": "亗【Ⱨօʊɖɨռɨ】ᴵⱽʸ",
+      "tag": "ARK",
+      "kid": 708
+    },
+    {
+      "gid": 108384507,
+      "name": "HO HO HO BISCUIT",
+      "tag": "ARK",
+      "kid": 708
+    },
+    {
+      "gid": 113445828,
+      "name": "Stewie Sugarplum",
+      "tag": "HOT",
+      "kid": 708
+    },
+    {
+      "gid": 111513279,
+      "name": "BOMBER",
+      "tag": "ARK",
+      "kid": 708
+    },
+    {
+      "gid": 102278907,
+      "name": "JJCrownedleaf77",
+      "tag": "ARK",
+      "kid": 708
+    },
+    {
+      "gid": 105222346,
+      "name": "Black Rabbit",
+      "tag": "HOT",
+      "kid": 708
+    },
+    {
+      "gid": 105779469,
+      "name": "WinterWonderJake",
+      "tag": "ARK",
+      "kid": 708
+    },
+    {
+      "gid": 105386417,
+      "name": "CJS³",
+      "tag": "HOT",
+      "kid": 708
+    },
+    {
+      "gid": 75628305,
+      "name": "༒ ＡＹ４６ ༒",
+      "tag": "HOT",
+      "kid": 708
+    },
+    {
+      "gid": 111076954,
+      "name": "LBD",
+      "tag": "IVY",
+      "kid": 708
+    },
+    {
+      "gid": 107595370,
+      "name": "Molly mike",
+      "tag": "HOT",
+      "kid": 708
+    },
+    {
+      "gid": 102705056,
+      "name": "Father Kaim",
+      "tag": "ARK",
+      "kid": 708
+    },
+    {
+      "gid": 77937512,
+      "name": "Lord Minion",
+      "tag": "ARK",
+      "kid": 708
+    },
+    {
+      "gid": 77560883,
+      "name": "SON",
+      "tag": "ARK",
+      "kid": 708
+    },
+    {
+      "gid": 81082247,
+      "name": "Zetori",
+      "tag": "ARK",
+      "kid": 708
+    },
+    {
+      "gid": 101492596,
+      "name": "~ＳＡＮＤＲＡ~",
+      "tag": "ARK",
+      "kid": 708
+    },
+    {
+      "gid": 82379069,
+      "name": "༒ＰｈｏＨｏＨｏ༒",
+      "tag": "HOT",
+      "kid": 708
+    },
+    {
+      "gid": 105058735,
+      "name": "Dušky",
+      "tag": "ARK",
+      "kid": 708
+    },
+    {
+      "gid": 105763037,
+      "name": "Ｃｏｃｏａ Ｃｏｕｇａｒ",
+      "tag": "HOT",
+      "kid": 708
+    },
+    {
+      "gid": 108769504,
+      "name": "mm77",
+      "tag": "IVY",
+      "kid": 708
+    },
+    {
+      "gid": 103606269,
+      "name": "ASpudULike",
+      "tag": "ARK",
+      "kid": 708
+    },
+    {
+      "gid": 122247067,
+      "name": "Sweety Sha",
+      "tag": "IVY",
+      "kid": 708
+    },
+    {
+      "gid": 106877527,
+      "name": "Chill Veya",
+      "tag": "IVY",
+      "kid": 708
+    },
+    {
+      "gid": 109219467,
+      "name": "Dom El Capo",
+      "tag": "HOT",
+      "kid": 708
+    },
+    {
+      "gid": 78348087,
+      "name": "Clempish",
+      "tag": "HOT",
+      "kid": 708
+    },
+    {
+      "gid": 116170529,
+      "name": "Noble Minion",
+      "tag": "ARK",
+      "kid": 708
+    },
+    {
+      "gid": 143744019,
+      "name": "༒Ｄｉｖｉｄｅｒ༒",
+      "tag": "FRM",
+      "kid": 708
+    },
+    {
+      "gid": 109127236,
+      "name": "Nebur",
+      "tag": "IVY",
+      "kid": 708
+    },
+    {
+      "gid": 110552537,
+      "name": "TransferSpider",
+      "tag": "HOT",
+      "kid": 708
+    },
+    {
+      "gid": 110831076,
+      "name": "Gregs114i",
+      "tag": "IVY",
+      "kid": 708
+    },
+    {
+      "gid": 79248566,
+      "name": "Savior",
+      "tag": "IVY",
+      "kid": 708
+    },
+    {
+      "gid": 108056898,
+      "name": "OG BECK",
+      "tag": "ARK",
+      "kid": 708
+    },
+    {
+      "gid": 108499546,
+      "name": "Pepper",
+      "tag": "HOT",
+      "kid": 708
+    },
+    {
+      "gid": 111758966,
+      "name": "Mandol",
+      "tag": "ARK",
+      "kid": 708
+    },
+    {
+      "gid": 107680045,
+      "name": "Wind",
+      "tag": "HOT",
+      "kid": 708
+    },
+    {
+      "gid": 45616439,
+      "name": "GrinchyMonay",
+      "tag": "HOT",
+      "kid": 708
+    },
+    {
+      "gid": 112010640,
+      "name": "Wallace&G",
+      "tag": "IVY",
+      "kid": 708
+    },
+    {
+      "gid": 105943386,
+      "name": "༒ EeCar ༒",
+      "tag": "HOT",
+      "kid": 708
+    },
+    {
+      "gid": 102112563,
+      "name": "S H A N K S",
+      "tag": "IVY",
+      "kid": 708
+    },
+    {
+      "gid": 54411391,
+      "name": "greengeek",
+      "tag": "HOT",
+      "kid": 708
+    },
+    {
+      "gid": 107513093,
+      "name": "Sir Lancelot",
+      "tag": "HOT",
+      "kid": 708
+    },
+    {
+      "gid": 103212753,
+      "name": "CACTUSJACK",
+      "tag": "ARK",
+      "kid": 708
+    },
+    {
+      "gid": 105746936,
+      "name": "༒Ｈｏｒｉｚｏｎ༒",
+      "tag": "HOT",
+      "kid": 708
+    },
+    {
+      "gid": 110552700,
+      "name": "Roxane",
+      "tag": "IVY",
+      "kid": 708
+    },
+    {
+      "gid": 83044227,
+      "name": "Leper King",
+      "tag": "ARK",
+      "kid": 708
+    },
+    {
+      "gid": 104736345,
+      "name": "⟃⫘⫘ꋊꂦꌚꌚꁲꋖꌅꂦꋊ⫘⫘⟄",
+      "tag": "ARK",
+      "kid": 708
+    },
+    {
+      "gid": 107057564,
+      "name": "minimissile",
+      "tag": "ARK",
+      "kid": 708
+    },
+    {
+      "gid": 106907006,
+      "name": "༒ Ｍｏｒｇａｎｅ༒",
+      "tag": "HOT",
+      "kid": 708
+    },
+    {
+      "gid": 106762551,
+      "name": "༒Ｇｏｔｈ Ｖｏｒ'Ｎａａｔｈ༒",
+      "tag": "ARK",
+      "kid": 708
+    },
+    {
+      "gid": 94443399,
+      "name": "DeadKilLeR",
+      "tag": "HOT",
+      "kid": 708
+    },
+    {
+      "gid": 105320780,
+      "name": "Mystery",
+      "tag": "ARK",
+      "kid": 708
+    },
+    {
+      "gid": 96944000,
+      "name": "Fila",
+      "tag": "IVY",
+      "kid": 708
+    },
+    {
+      "gid": 105517226,
+      "name": "Devilwing83",
+      "tag": "HOT",
+      "kid": 708
+    },
+    {
+      "gid": 106369393,
+      "name": "TomC",
+      "tag": "ARK",
+      "kid": 708
+    },
+    {
+      "gid": 133362414,
+      "name": "Ashura",
+      "tag": "HOT",
+      "kid": 708
+    },
+    {
+      "gid": 99171920,
+      "name": "Lor D Riros",
+      "tag": "IVY",
+      "kid": 708
+    },
+    {
+      "gid": 112889850,
+      "name": "Titan Claus",
+      "tag": "ARK",
+      "kid": 708
+    },
+    {
+      "gid": 105337173,
+      "name": "Adrian Monk",
+      "tag": "HOT",
+      "kid": 708
+    },
+    {
+      "gid": 111168965,
+      "name": "Billy",
+      "tag": "ARK",
+      "kid": 708
+    },
+    {
+      "gid": 50245640,
+      "name": "Hand",
+      "tag": "IVY",
+      "kid": 708
+    },
+    {
+      "gid": 102295400,
+      "name": "Dno411",
+      "tag": "ARK",
+      "kid": 708
+    },
+    {
+      "gid": 140938175,
+      "name": "༺Amalia༻",
+      "tag": "IVY",
+      "kid": 708
+    },
+    {
+      "gid": 108155397,
+      "name": "Levs1994",
+      "tag": "ARK",
+      "kid": 708
+    },
+    {
+      "gid": 106795528,
+      "name": "ElJefe",
+      "tag": "ARK",
+      "kid": 708
+    },
+    {
+      "gid": 107713089,
+      "name": "YEEDABHAU",
+      "tag": "IVY",
+      "kid": 708
+    },
+    {
+      "gid": 105189736,
+      "name": "Zouniaka",
+      "tag": "IVY",
+      "kid": 708
+    },
+    {
+      "gid": 94013184,
+      "name": "⨷~VIΔNOR~⨷",
+      "tag": "IVY",
+      "kid": 708
+    },
+    {
+      "gid": 112529108,
+      "name": "ghost of CAT",
+      "tag": "ARK",
+      "kid": 708
+    },
+    {
+      "gid": 107090126,
+      "name": "bunnysky",
+      "tag": "FRM",
+      "kid": 708
+    },
+    {
+      "gid": 111415267,
+      "name": "༒Ｈｅｌｌｓｄｅｅｐ༒",
+      "tag": "ARK",
+      "kid": 708
+    },
+    {
+      "gid": 106795469,
+      "name": "Fevertouch",
+      "tag": "ARK",
+      "kid": 708
+    },
+    {
+      "gid": 197185887,
+      "name": "TinySpud",
+      "tag": "HOT",
+      "kid": 708
+    },
+    {
+      "gid": 83048024,
+      "name": "Wadeo",
+      "tag": "ARK",
+      "kid": 708
+    },
+    {
+      "gid": 165158128,
+      "name": "Spider Claus",
+      "tag": "HOT",
+      "kid": 708
+    },
+    {
+      "gid": 109241857,
+      "name": "Shelby",
+      "tag": "IVY",
+      "kid": 708
+    },
+    {
+      "gid": 103376468,
+      "name": "Venin",
+      "tag": "ARK",
+      "kid": 708
+    },
+    {
+      "gid": 110896296,
+      "name": "༒ＡＮＫＥＴＩＬ༒",
+      "tag": "IVY",
+      "kid": 708
+    },
+    {
+      "gid": 111847168,
+      "name": "PhatRabbiTony",
+      "tag": "IVY",
+      "kid": 708
+    },
+    {
+      "gid": 109286461,
+      "name": "Spicy_Cat",
+      "tag": "なし",
+      "kid": 708
+    },
+    {
+      "gid": 102753810,
+      "name": "P1SCES RAG3",
+      "tag": "ARK",
+      "kid": 708
+    },
+    {
+      "gid": 108433567,
+      "name": "Rogerchen376",
+      "tag": "IVY",
+      "kid": 708
+    }
+  ]
+}

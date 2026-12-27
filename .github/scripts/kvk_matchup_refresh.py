@@ -923,11 +923,16 @@ loadEvents();
 
 def refresh_one(snapshot_path):
     snapshot = json.loads(snapshot_path.read_text(encoding="utf-8"))
-    event_id = snapshot["eventId"]
+    event_id = snapshot.get("eventId")
+    end_date = snapshot.get("endDate")
     filename = snapshot["filename"]
-    print(f"📄 {filename}（イベント {event_id}）")
+    print(f"📄 {filename}（イベント {event_id or '未登録'}・最終日 {end_date or 'なし'}）")
 
-    if is_event_done(event_id):
+    today_jst = datetime.now(timezone(timedelta(hours=9))).strftime("%Y-%m-%d")
+    if end_date and today_jst > end_date:
+        print(f"  ✅ 最終日（{end_date}）を過ぎたため、更新をスキップします。")
+        return
+    if event_id and is_event_done(event_id):
         print("  ✅ イベントは完了済みのため、更新をスキップします。")
         return
 
@@ -958,7 +963,8 @@ def refresh_one(snapshot_path):
         f"python kvk_matchup.py --opponent-kids {','.join(str(k) for k in opponent_kids)} --opponent-label \"{opponent_label}\""
         + ("" if our_kids == [816] else f" --our-kids {','.join(str(k) for k in our_kids)}")
         + (f" --max-rows {max_rows}")
-        + f" --event-id {event_id}"
+        + (f" --event-id {event_id}" if event_id else "")
+        + (f" --end-date {end_date}" if end_date else "")
     )
 
     body = BODY.format(
