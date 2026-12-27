@@ -48,6 +48,7 @@ NAV_EVENT_GROUPS = [
         ("tools/useful.html", "🧰", "便利ツール（一覧）"),
         ("tools/gold-calculator.html", "🪙", "黄金計算機"),
         ("tools/gold-calculator-simple.html", "🪙", "黄金計算機（超簡単版）"),
+        ("tools/lord-gear-calculator.html", "🛡️", "領主装備 強化・注入 計算機"),
     ]),
 ]
 # 非表示中（2026-11-01、ユーザー指示でいったん非表示。ファイルは残したまま一覧・サイドバーから外す）:
