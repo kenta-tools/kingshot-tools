@@ -1,0 +1,186 @@
+<!DOCTYPE html><html lang="ja"><head><meta name="robots" content="noindex, nofollow"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>領主装備 強化・注入 早見表</title>
+<style>
+:root{--bg:#fbf8f1;--card:#fff;--ink:#2b2418;--mut:#7a6f5c;--line:#e6dcc6;--acc:#b8860b;--ok:#2e7d32;--ng:#c0392b;--hd:#f3ead2}
+@media(prefers-color-scheme:dark){:root{--bg:#1b1812;--card:#26221a;--ink:#f1e9d6;--mut:#b3a88f;--line:#3d3626;--acc:#e0b040;--ok:#6fcf74;--ng:#ff7b6b;--hd:#322c1e}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.6 system-ui,"Yu Gothic UI",sans-serif}
+.wrap{max-width:980px;margin:0 auto;padding:16px}
+h1{font-size:1.4rem;margin:.2em 0}h2{font-size:1.05rem;margin:0 0 .6em;color:var(--acc)}
+.note{color:var(--mut);font-size:.85rem}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px;margin:12px 0}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px}
+label{display:block;font-size:.85rem;color:var(--mut)}input,select{width:100%;padding:8px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);font-size:1rem}
+table{width:100%;border-collapse:collapse;font-size:.92rem}th,td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:right}th:first-child,td:first-child{text-align:left}th{background:var(--hd);position:sticky;top:0}
+.tw{overflow:auto;max-height:70vh}.big{font-size:1.5rem;font-weight:700;color:var(--acc)}.ok{color:var(--ok);font-weight:700}.ng{color:var(--ng);font-weight:700}
+.kpi{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:12px}@media(max-width:700px){.kpi{grid-template-columns:1fr}}
+.kpi>div{background:var(--hd);border-radius:8px;padding:10px 12px}.kpi .nm{font-weight:700;margin-bottom:4px}.kpi .row{font-size:.88rem;color:var(--mut)}.kpi .big{font-size:1.4rem;line-height:1.3}
+/* 表カードは余白なし（見出し固定がずれないように） */.card.tw{padding:0}
+tr.hi td{background:var(--hd);font-weight:700}tr.red td:first-child{color:var(--ng)}
+tr.h2 th{border-top:1px solid var(--line)}
+thead th[colspan]{border-bottom:1px solid var(--line)}
+
+/* 表の区切り線（見づらかったので濃く・グループの境目は太く） */
+:root{--sep:#b9a36a;--sep2:#8a7338}
+@media(prefers-color-scheme:dark){:root{--sep:#6a5b36;--sep2:#c9a64a}}
+#t1,#t2{border-collapse:separate;border-spacing:0}
+#t1 th,#t1 td,#t2 th,#t2 td{border:0;border-bottom:1px solid var(--sep);box-shadow:inset -1px 0 0 var(--sep)}
+#t1 thead th,#t2 thead th{box-shadow:inset -1px 0 0 var(--sep),inset 0 -1px 0 var(--sep)}
+#t1 tbody td:nth-child(2),#t1 tbody td:nth-child(5),#t1 tbody td:nth-child(8){box-shadow:inset -2px 0 0 var(--sep2)}
+#t1 thead tr:first-child th:nth-child(2),#t1 thead tr:first-child th:nth-child(3),#t1 thead tr:first-child th:nth-child(4){box-shadow:inset -2px 0 0 var(--sep2),inset 0 -1px 0 var(--sep)}
+#t1 thead tr.h2 th:nth-child(3),#t1 thead tr.h2 th:nth-child(6){box-shadow:inset -2px 0 0 var(--sep2),inset 0 -1px 0 var(--sep)}
+#t1 thead tr:first-child th:nth-child(3),#t1 thead tr:first-child th:nth-child(4){box-shadow:inset -2px 0 0 var(--sep2),inset 0 -2px 0 var(--sep2)}
+#t1 th,#t1 td,#t1 th:first-child,#t1 td:first-child,#t2 th,#t2 td,#t2 th:first-child,#t2 td:first-child{text-align:center!important;vertical-align:middle}
+#t2 tbody td:nth-child(2),#t2 tbody td:nth-child(5){box-shadow:inset -2px 0 0 var(--sep2)}
+#t2 thead tr:first-child th:nth-child(2),#t2 thead tr:first-child th:nth-child(3){box-shadow:inset -2px 0 0 var(--sep2),inset 0 -2px 0 var(--sep2)}
+#t2 thead tr.h2 th:nth-child(3){box-shadow:inset -2px 0 0 var(--sep2),inset 0 -1px 0 var(--sep)}
+</style></head><body>
+<!-- ks-sidebar:start -->
+<style>
+  .ks-sidebar {
+    position: fixed; top: 0; left: 0; width: 220px; height: 100vh;
+    background: #1a2332; padding: 20px 14px; box-sizing: border-box;
+    overflow-y: auto; overflow-x: hidden;
+    font-family: 'Segoe UI','Hiragino Kaku Gothic ProN',Meiryo,sans-serif;
+    z-index: 99999;
+    transition: width 0.2s ease;
+  }
+  .ks-title-row { display: flex; align-items: center; gap: 8px; margin-bottom: 14px; }
+  .ks-sidebar .ks-title { color: #fff; font-weight: bold; font-size: 14px; white-space: nowrap; flex: 1; overflow: hidden; }
+  .ks-toggle-btn {
+    background: transparent; border: 1px solid #3a4a63; color: #c7d0dd; border-radius: 5px;
+    width: 24px; height: 24px; font-size: 13px; line-height: 1; cursor: pointer; flex: 0 0 auto;
+  }
+  .ks-toggle-btn:hover { background: #2a374d; }
+  .ks-sidebar nav { display: flex; flex-direction: column; }
+  .ks-sidebar .ks-link {
+    display: flex; align-items: flex-start; gap: 10px; padding: 8px 10px; border-radius: 6px; margin-bottom: 2px;
+    text-decoration: none; font-size: 12px; line-height: 1.35; color: #c7d0dd;
+  }
+  .ks-sidebar .ks-link .ks-icon { flex: 0 0 auto; width: 18px; text-align: center; margin-top: 1px; }
+  .ks-sidebar .ks-link .ks-label { white-space: normal; overflow-wrap: break-word; }
+  .ks-sidebar .ks-link.ks-active { background: #3a4a63; color: #fff; font-weight: bold; }
+  .ks-sidebar .ks-group {
+    color: #6b7993; font-size: 10px; font-weight: bold; letter-spacing: 0.05em;
+    text-transform: uppercase; padding: 10px 10px 4px; white-space: nowrap;
+  }
+  .ks-sidebar .ks-group:first-of-type { padding-top: 0; }
+  body.ks-collapsed .ks-sidebar .ks-group { display: none; }
+
+  .ks-open-btn {
+    display: none; position: fixed; top: 14px; left: 14px; z-index: 100001;
+    width: 34px; height: 34px; border-radius: 8px; border: none;
+    background: #1a2332; color: #fff; font-size: 16px; cursor: pointer;
+    align-items: center; justify-content: center;
+    box-shadow: 0 1px 4px rgba(0,0,0,0.25);
+  }
+
+  body { margin-left: 240px !important; transition: margin-left 0.2s ease; }
+
+  /* --- 折りたたみ：デスクトップではアイコンだけの細いレールにする --- */
+  body.ks-collapsed .ks-sidebar { width: 56px; padding-left: 8px; padding-right: 8px; }
+  body.ks-collapsed .ks-sidebar .ks-title { display: none; }
+  body.ks-collapsed .ks-title-row { justify-content: center; }
+  body.ks-collapsed .ks-sidebar .ks-label { display: none; }
+  body.ks-collapsed .ks-sidebar .ks-link { justify-content: center; padding: 8px 0; }
+  body.ks-collapsed { margin-left: 76px !important; }
+
+  /* --- モバイル対応：上部に固定バー（右上の☰で下にメニューを開く）。PCの折りたたみ状態は無視 --- */
+  .ks-menu-btn { display: none; }
+  @media (max-width: 760px) {
+    .ks-sidebar, body.ks-collapsed .ks-sidebar { width: 100% !important; height: 48px; padding: 0 12px !important; overflow: visible; }
+    .ks-title-row, body.ks-collapsed .ks-title-row { height: 48px; margin-bottom: 0; justify-content: flex-start; }
+    .ks-sidebar .ks-title, body.ks-collapsed .ks-sidebar .ks-title { display: block; font-size: 14px; }
+    .ks-toggle-btn, .ks-open-btn, body.ks-collapsed .ks-open-btn { display: none !important; }
+    .ks-menu-btn {
+      display: flex; margin-left: auto; flex: 0 0 auto; width: 40px; height: 34px; border-radius: 6px;
+      border: 1px solid #3a4a63; background: transparent; color: #fff; font-size: 18px; line-height: 1;
+      cursor: pointer; align-items: center; justify-content: center;
+    }
+    .ks-sidebar nav {
+      display: none; position: absolute; top: 48px; left: 0; right: 0; max-height: calc(100vh - 48px);
+      overflow-y: auto; background: #1a2332; padding: 6px 10px 12px; box-sizing: border-box;
+      box-shadow: 0 8px 18px rgba(0,0,0,0.35);
+    }
+    body.ks-menu-open .ks-sidebar nav { display: flex; }
+    .ks-sidebar .ks-link, body.ks-collapsed .ks-sidebar .ks-link { justify-content: flex-start; padding: 10px; font-size: 14px; }
+    .ks-sidebar .ks-label, body.ks-collapsed .ks-sidebar .ks-label { display: inline; }
+    .ks-sidebar .ks-group, body.ks-collapsed .ks-sidebar .ks-group { display: block; }
+    body, body.ks-collapsed { margin-left: 0 !important; padding-top: 56px !important; }
+  }
+
+  /* --- テーブル等の横はみ出し対策（モバイル幅のみ） --- */
+  @media (max-width: 760px) {
+    table { display: block; overflow-x: auto; max-width: 100%; -webkit-overflow-scrolling: touch; }
+    .card, .panel, .result-wrap { overflow-x: auto; }
+    img, pre, textarea { max-width: 100%; }
+  }
+</style>
+<div class="ks-sidebar">
+  <div class="ks-title-row">
+    <span class="ks-title">⚔️ キングショット</span>
+    <button type="button" class="ks-toggle-btn" id="ksToggleBtn" onclick="ksToggleSidebar()" aria-label="メニュー開閉">←</button>
+    <button type="button" class="ks-menu-btn" aria-label="メニュー" aria-expanded="false">☰</button>
+  </div>
+  <nav>
+    <a href="../index.html" class="ks-link" title="TOP"><span class="ks-icon">🏠</span><span class="ks-label">TOP</span></a><div class="ks-group">便利ツール</div><a href="gold-calculator.html" class="ks-link" title="黄金計算機"><span class="ks-icon">🪙</span><span class="ks-label">黄金計算機</span></a><a href="gold-calculator-simple.html" class="ks-link" title="黄金計算機（超簡単版）"><span class="ks-icon">🪙</span><span class="ks-label">黄金計算機（超簡単版）</span></a><a href="lord-gear-table.html" class="ks-link ks-active" title="領主装備 強化・注入 早見表"><span class="ks-icon">🛡️</span><span class="ks-label">領主装備 強化・注入 早見表</span></a>
+  </nav>
+</div>
+<button type="button" class="ks-open-btn" onclick="ksToggleSidebar()" aria-label="メニューを開く">☰</button>
+<script>
+(function() {
+  var collapsed = false;
+  try { collapsed = localStorage.getItem("ksSidebarCollapsed") === "1"; } catch (e) {}
+  function applyBtn() {
+    var btn = document.getElementById("ksToggleBtn");
+    if (btn) btn.textContent = document.body.classList.contains("ks-collapsed") ? "→" : "←";
+  }
+  if (collapsed) document.body.classList.add("ks-collapsed");
+  document.addEventListener("DOMContentLoaded", applyBtn);
+  applyBtn();
+  window.ksToggleSidebar = function() {
+    var next = !document.body.classList.contains("ks-collapsed");
+    document.body.classList.toggle("ks-collapsed", next);
+    try { localStorage.setItem("ksSidebarCollapsed", next ? "1" : "0"); } catch (e) {}
+    applyBtn();
+  };
+  // スマホ幅のメニュー：☰で開閉。開いているときにメニューの外をタップしたら閉じ、そのタップは下の画面に通さない
+  function setMenuOpen(open) {
+    document.body.classList.toggle("ks-menu-open", open);
+    document.querySelectorAll(".ks-menu-btn").forEach(function(b) {
+      b.textContent = open ? "✕" : "☰";
+      b.setAttribute("aria-expanded", open ? "true" : "false");
+    });
+  }
+  function outsideMenu(t) {
+    return document.body.classList.contains("ks-menu-open") && !(t.closest && (t.closest(".ks-sidebar nav") || t.closest(".ks-menu-btn")));
+  }
+  window.addEventListener("mousedown", function(e) { if (outsideMenu(e.target)) e.preventDefault(); }, true);
+  window.addEventListener("click", function(e) {
+    if (e.target.closest && e.target.closest(".ks-menu-btn")) { setMenuOpen(!document.body.classList.contains("ks-menu-open")); return; }
+    if (outsideMenu(e.target)) { e.preventDefault(); e.stopPropagation(); setMenuOpen(false); }
+  }, true);
+})();
+</script>
+<!-- ks-sidebar:end -->
+<div class="wrap">
+<h1>領主装備 強化・注入 早見表</h1>
+<div class="card"><b>見方</b>：自分の強化の段階の行を見ると、<b>注入をいくつまで上げるのがよいか</b>（「注入Lvの目安」）が分かります。注入がそのLvに届くまでは注入を優先、届いたら強化を優先してください（1部位あたり。6部位とも同じ進め方でOK）。</div>
+<div class="card tw"><table id="t1" style="white-space:nowrap"><thead><tr><th rowspan="2">強化の段階</th><th rowspan="2">注入Lvの目安</th><th colspan="3" style="text-align:center">ステータス</th><th colspan="3" style="text-align:center">注入に必要な素材（Lv0からの累計）</th><th rowspan="2">出撃可能数</th></tr>
+<tr class="h2"><th>装備元</th><th>注入</th><th>合計</th><th>絹</th><th>金の糸</th><th>設計図</th></tr></thead><tbody></tbody></table></div>
+<p class="note">絹・金の糸・設計図の消費あたりのボーナス増加が大きい方を比べた目安です。ステータスの「装備元」は強化の累積ボーナス、「注入」は注入Lvの目安での増加率（1.5％×Lv）、「合計」＝装備元×(1＋注入％)（強化MAX171％×注入Lv50なら299.25％）。最終段階は注入Lv50（MAX）として表示。「注入に必要な素材」は、注入をLv0から「注入Lvの目安」まで上げるのに必要な合計（1部位あたり。6部位なら6倍）。強化の途中は、前後のランクの目安の間で考えてください。</p>
+<h2 style="margin-top:24px">注入レベルごとの一覧（1部位あたり）</h2>
+<div class="card tw"><table id="t2" style="white-space:nowrap"><thead><tr><th rowspan="2">注入Lv</th><th rowspan="2">注入ステータス</th><th colspan="3" style="text-align:center">注入に必要な素材（そのLvに上げる分）</th><th colspan="3" style="text-align:center">注入に必要な素材（Lv0からの累計）</th></tr>
+<tr class="h2"><th>絹</th><th>金の糸</th><th>設計図</th><th>絹</th><th>金の糸</th><th>設計図</th></tr></thead><tbody></tbody></table></div>
+<p class="note">注入Lvが1上がるごとに、その部位のステータスが＋1.5％（掛け算で効く：強化の累積％×(1＋注入％)）。Lvに上げる素材は、絹1,000×Lv・金の糸10×Lv・設計図2×Lv。</p>
+</div>
+<script>
+const R=[{"n": "緑 0★", "t": 0, "s": 9.35, "c": 1500, "th": 15, "bp": 0, "so": 0, "st": 2.0}, {"n": "緑 1★", "t": 0, "s": 12.75, "c": 3800, "th": 40, "bp": 0, "so": 0, "st": 2.5}, {"n": "青 0★", "t": 0, "s": 17.0, "c": 7000, "th": 70, "bp": 0, "so": 0, "st": 3.0}, {"n": "青 1★", "t": 0, "s": 21.25, "c": 9700, "th": 95, "bp": 0, "so": 0, "st": 3.5}, {"n": "青 2★", "t": 0, "s": 25.5, "c": 1000, "th": 10, "bp": 45, "so": 0, "st": 4.0}, {"n": "青 3★", "t": 0, "s": 29.75, "c": 1000, "th": 10, "bp": 50, "so": 0, "st": 4.5}, {"n": "紫 0★", "t": 0, "s": 34.0, "c": 1500, "th": 15, "bp": 60, "so": 0, "st": 5.0}, {"n": "紫 1★", "t": 1, "s": 36.89, "c": 1500, "th": 15, "bp": 70, "so": 0, "st": 5.0}, {"n": "紫 2★", "t": 1, "s": 39.78, "c": 6500, "th": 65, "bp": 40, "so": 0, "st": 5.0}, {"n": "紫 3★", "t": 2, "s": 42.67, "c": 8000, "th": 80, "bp": 50, "so": 0, "st": 5.0}, {"n": "紫 T1 0★", "t": 2, "s": 45.56, "c": 10000, "th": 95, "bp": 60, "so": 0, "st": 6.0}, {"n": "紫 T1 1★", "t": 3, "s": 48.45, "c": 11000, "th": 110, "bp": 70, "so": 0, "st": 6.0}, {"n": "紫 T1 2★", "t": 3, "s": 51.34, "c": 13000, "th": 130, "bp": 85, "so": 0, "st": 6.0}, {"n": "紫 T1 3★", "t": 6, "s": 54.23, "c": 15000, "th": 160, "bp": 100, "so": 0, "st": 6.0}, {"n": "黄金 0★", "t": 7, "s": 56.78, "c": 22000, "th": 220, "bp": 40, "so": 0, "st": 7.0}, {"n": "黄金 1★", "t": 7, "s": 59.33, "c": 23000, "th": 230, "bp": 40, "so": 0, "st": 7.0}, {"n": "黄金 2★", "t": 8, "s": 61.88, "c": 25000, "th": 250, "bp": 45, "so": 0, "st": 7.0}, {"n": "黄金 3★", "t": 9, "s": 64.43, "c": 26000, "th": 260, "bp": 45, "so": 0, "st": 7.0}, {"n": "黄金 T1 0★", "t": 10, "s": 66.98, "c": 28000, "th": 280, "bp": 45, "so": 0, "st": 8.0}, {"n": "黄金 T1 1★", "t": 11, "s": 69.53, "c": 30000, "th": 300, "bp": 55, "so": 0, "st": 8.0}, {"n": "黄金 T1 2★", "t": 12, "s": 72.08, "c": 32000, "th": 320, "bp": 55, "so": 0, "st": 8.0}, {"n": "黄金 T1 3★", "t": 13, "s": 74.63, "c": 35000, "th": 340, "bp": 55, "so": 0, "st": 8.0}, {"n": "黄金 T2 0★", "t": 15, "s": 77.18, "c": 38000, "th": 360, "bp": 55, "so": 0, "st": 9.0}, {"n": "黄金 T2 1★", "t": 17, "s": 79.73, "c": 43000, "th": 430, "bp": 75, "so": 0, "st": 9.0}, {"n": "黄金 T2 2★", "t": 18, "s": 82.28, "c": 45000, "th": 460, "bp": 80, "so": 0, "st": 9.0}, {"n": "黄金 T2 3★", "t": 22, "s": 84.83, "c": 48000, "th": 500, "bp": 85, "so": 0, "st": 9.0}, {"n": "黄金 T3 0★", "t": 26, "s": 87.38, "c": 60000, "th": 600, "bp": 120, "so": 0, "st": 10.0}, {"n": "黄金 T3 1★", "t": 29, "s": 89.93, "c": 70000, "th": 700, "bp": 140, "so": 0, "st": 10.0}, {"n": "黄金 T3 2★", "t": 33, "s": 92.48, "c": 80000, "th": 800, "bp": 160, "so": 0, "st": 10.0}, {"n": "黄金 T3 3★", "t": 39, "s": 95.0, "c": 90000, "th": 900, "bp": 180, "so": 0, "st": 10.0}, {"n": "赤 0★", "t": 41, "s": 97.5, "c": 108000, "th": 1080, "bp": 220, "so": 10, "st": 12.0}, {"n": "赤 1★", "t": 44, "s": 100.0, "c": 114000, "th": 1140, "bp": 230, "so": 60, "st": 12.0}, {"n": "赤 2★", "t": 46, "s": 102.5, "c": 121000, "th": 1210, "bp": 240, "so": 110, "st": 12.0}, {"n": "赤 3★", "t": 50, "s": 105.0, "c": 128000, "th": 1280, "bp": 250, "so": 160, "st": 12.0}, {"n": "赤 T1 0★", "t": 50, "s": 107.5, "c": 154000, "th": 1540, "bp": 300, "so": 300, "st": 14.0}, {"n": "赤 T1 1★", "t": 50, "s": 110.0, "c": 163000, "th": 1630, "bp": 320, "so": 350, "st": 14.0}, {"n": "赤 T1 2★", "t": 50, "s": 112.5, "c": 173000, "th": 1730, "bp": 340, "so": 400, "st": 14.0}, {"n": "赤 T1 3★", "t": 50, "s": 115.0, "c": 183000, "th": 1830, "bp": 360, "so": 450, "st": 14.0}, {"n": "赤 T2 0★", "t": 50, "s": 117.5, "c": 220000, "th": 2200, "bp": 430, "so": 590, "st": 16.5}, {"n": "赤 T2 1★", "t": 50, "s": 120.0, "c": 233000, "th": 2330, "bp": 460, "so": 640, "st": 16.5}, {"n": "赤 T2 2★", "t": 50, "s": 122.5, "c": 247000, "th": 2470, "bp": 490, "so": 690, "st": 16.5}, {"n": "赤 T2 3★", "t": 50, "s": 125.0, "c": 262000, "th": 2620, "bp": 520, "so": 740, "st": 16.5}, {"n": "赤 T3 0★", "t": 50, "s": 127.75, "c": 288000, "th": 2880, "bp": 570, "so": 880, "st": 19.5}, {"n": "赤 T3 1★", "t": 50, "s": 130.5, "c": 302000, "th": 3020, "bp": 600, "so": 930, "st": 19.5}, {"n": "赤 T3 2★", "t": 50, "s": 133.25, "c": 317000, "th": 3170, "bp": 630, "so": 980, "st": 19.5}, {"n": "赤 T3 3★", "t": 50, "s": 136.0, "c": 333000, "th": 3330, "bp": 660, "so": 1030, "st": 19.5}, {"n": "赤 T4 0★", "t": 50, "s": 138.75, "c": 366000, "th": 3660, "bp": 730, "so": 1170, "st": 23.0}, {"n": "赤 T4 1★", "t": 50, "s": 141.5, "c": 384000, "th": 3840, "bp": 770, "so": 1220, "st": 23.0}, {"n": "赤 T4 2★", "t": 50, "s": 144.25, "c": 403000, "th": 4030, "bp": 810, "so": 1270, "st": 23.0}, {"n": "赤 T4 3★", "t": 50, "s": 147.0, "c": 423000, "th": 4230, "bp": 850, "so": 1320, "st": 23.0}, {"n": "赤 T5 0★", "t": 50, "s": 150.0, "c": 465000, "th": 4650, "bp": 940, "so": 1460, "st": 26.5}, {"n": "赤 T5 1★", "t": 50, "s": 153.0, "c": 479000, "th": 4790, "bp": 970, "so": 1510, "st": 26.5}, {"n": "赤 T5 2★", "t": 50, "s": 156.0, "c": 493000, "th": 4930, "bp": 1000, "so": 1560, "st": 26.5}, {"n": "赤 T5 3★", "t": 50, "s": 159.0, "c": 508000, "th": 5080, "bp": 1030, "so": 1610, "st": 26.5}, {"n": "赤 T6 0★", "t": 50, "s": 162.0, "c": 549000, "th": 5490, "bp": 1110, "so": 1750, "st": 30.0}, {"n": "赤 T6 1★", "t": 50, "s": 165.0, "c": 565000, "th": 5650, "bp": 1140, "so": 1825, "st": 30.0}, {"n": "赤 T6 2★", "t": 50, "s": 168.0, "c": 582000, "th": 5820, "bp": 1170, "so": 1900, "st": 30.0}, {"n": "赤 T6 3★", "t": null, "s": 171.0, "c": 599000, "th": 5990, "bp": 1210, "so": 2000, "st": 30.0}];
+const fm=n=>Math.round(n).toLocaleString();
+R.forEach(r=>{if(r.t==null)r.t=50});
+const txt=r=>r.t==null?"—（最終段階）":r.t>=50?"Lv50（MAX）":"Lv"+r.t;
+(function(){var a=document.querySelector('#t1 thead tr:first-child');var hh=a.getBoundingClientRect().height;document.querySelectorAll('#t1 tr.h2 th').forEach(function(t){t.style.top=hh+'px'})})();
+const tb=document.querySelector("#t1 tbody");R.forEach(r=>{const tr=document.createElement("tr");if(/0★$/.test(r.n))tr.className="hi";if(r.n.startsWith("赤"))tr.classList.add("red");tr.innerHTML="<td>"+r.n+"</td><td><b>"+txt(r)+"</b></td><td>"+r.s.toFixed(2)+"%</td><td>+"+(1.5*r.t).toFixed(1)+"%</td><td><b>"+(r.s*(1+.015*r.t)).toFixed(2)+"%</b></td><td>"+fm(500*r.t*(r.t+1))+"</td><td>"+fm(5*r.t*(r.t+1))+"</td><td>"+fm(r.t*(r.t+1))+"</td><td>"+(r.so||"—")+"</td>";tb.appendChild(tr)});
+const t2=document.querySelector("#t2 tbody");for(let L=1;L<=50;L++){const tr=document.createElement("tr");if(L%10==0)tr.className="hi";tr.innerHTML="<td>Lv"+L+"</td><td>+"+(1.5*L).toFixed(1)+"%</td><td>"+fm(1000*L)+"</td><td>"+fm(10*L)+"</td><td>"+fm(2*L)+"</td><td>"+fm(500*L*(L+1))+"</td><td>"+fm(5*L*(L+1))+"</td><td>"+fm(L*(L+1))+"</td>";t2.appendChild(tr)}
+(function(){var a=document.querySelector('#t2 thead tr:first-child');var hh=a.getBoundingClientRect().height;document.querySelectorAll('#t2 tr.h2 th').forEach(function(t){t.style.top=hh+'px'})})();
+</script><script>/*ks-no-wheel-select: プルダウンは、マウスホイールで値が変わらないようにする（サイト共通ルール）*/document.addEventListener("wheel",function(e){var t=e.target;if(t&&t.tagName==="SELECT"&&document.activeElement===t)t.blur()},{capture:true,passive:true});</script>
+</body></html>
