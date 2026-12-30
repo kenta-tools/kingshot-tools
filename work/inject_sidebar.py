@@ -28,8 +28,7 @@ if "--root" in __import__("sys").argv:  # 例: --root test … test/ 配下の�
 # サイドバー（固定メニュー）があるのはtools配下のページだけ。
 # index.html（TOP）・flame-dragon-index.html・holy-sword-league-index.htmlは
 # サイドバーなし、ページ内に軽い「← TOP」リンクを直書きする方式（inject対象外）。
-HOME = ("index.html", "🏠", "TOPへ")  # 2026-12-31 TOP＝ランキングまとめ（聖剣リーグ・炎龍・816鯖）。旧TOPの中身は menu.html
-MENU = ("menu.html", "🧭", "ツール・その他メニュー")  # 旧TOP（ツール・参加登録・チーム分け・問い合わせ等）
+HOME = ("index.html", "🏠", "TOPへ")  # サイト全体のTOP。ランキングの入口は ranking/index.html（ランキングTOP）
 
 # ツール内のメニュー（レフトメニュー・tools-index.htmlのカード一覧）は、イベントごとにブロック分けする。
 NAV_EVENT_GROUPS = [
@@ -61,6 +60,7 @@ NAV_EVENT_GROUPS = [
 # ランキング用の左メニュー（2026-12-31、ユーザー指示：聖剣リーグ・炎龍・816鯖のグループ）
 RANK_GROUPS = [
     ("ランキング", [
+        ("ranking/index.html", "🏆", "ランキングTOP"),
         ("holy-sword-league/holy-sword-league-index.html", "⚔️", "聖剣リーグ"),
         ("flame-dragon/flame-dragon-index.html", "🐲", "炎龍"),
         ("kingdom-816/ranking-816.html", "🥚", "816鯖"),
@@ -89,7 +89,7 @@ EVENT_GROUPS = [g for g in NAV_EVENT_GROUPS if g[0] != "便利ツール"]
 USEFUL_GROUPS = [g for g in NAV_EVENT_GROUPS if g[0] == "便利ツール"]
 PAGE_GROUPS = [
     (
-        ["index.html"] + [rel_path for _, items in RANK_GROUPS for rel_path, _, _ in items] + RANK_DETAIL_PAGES,
+        [rel_path for _, items in RANK_GROUPS for rel_path, _, _ in items] + RANK_DETAIL_PAGES,
         RANK_GROUPS,
     ),
     (
