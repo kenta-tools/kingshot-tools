@@ -90,7 +90,7 @@ LABELS = {"trial": "試練", "master": "マスター", "pet": "ペット"}
 # flame-dragon = 連続鯖範囲（--from/--to）の炎龍の覇者イベント集計
 # holy-sword-league = 非連続の鯖リスト（--kids、ブロック等）の聖剣リーグ集計
 SITE_DIR = os.environ.get("KS_SITE_DIR") or os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))  # Actions ではリポジトリのルート
-MY_KID = 816  # ユーザー自身の王国番号（EGG）。ランキング表で自分の行を目立たせるために使う
+MY_KID = 0  # 816鯖ページは全員が自分の鯖なので「自分」の目印は付けない（2026-12-31ユーザー指示）
 
 
 _CALLS = []  # (時刻, コスト) 直近60秒のぶん。APIの上限は60回/分で、players/stats は人数ぶん数える
