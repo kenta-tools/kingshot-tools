@@ -28,7 +28,8 @@ if "--root" in __import__("sys").argv:  # 例: --root test … test/ 配下の�
 # サイドバー（固定メニュー）があるのはtools配下のページだけ。
 # index.html（TOP）・flame-dragon-index.html・holy-sword-league-index.htmlは
 # サイドバーなし、ページ内に軽い「← TOP」リンクを直書きする方式（inject対象外）。
-HOME = ("index.html", "🏠", "TOP")
+HOME = ("index.html", "🏠", "ランキングまとめ")  # 2026-12-31 TOP はランキングまとめページに（旧TOPの中身は menu.html）
+MENU = ("menu.html", "🧭", "ツール・その他メニュー")  # 旧TOP（ツール・参加登録・チーム分け・問い合わせ等）
 
 # ツール内のメニュー（レフトメニュー・tools-index.htmlのカード一覧）は、イベントごとにブロック分けする。
 NAV_EVENT_GROUPS = [
@@ -57,6 +58,25 @@ NAV_EVENT_GROUPS = [
 # KvK相手突合せ（kvk-matchup/）は2026-11-02、ユーザー指示で管理画面（admin/）の中に完全に移動し、
 # 認証必須にした。公開のtools一覧・レフトメニューからは外し、admin/配下（管理画面）からのみ辿れるようにする。
 
+# ランキング用の左メニュー（2026-12-31、ユーザー指示：聖剣リーグ・炎龍・816鯖のグループ）
+RANK_GROUPS = [
+    ("聖剣リーグ", [
+        ("holy-sword-league/holy-sword-league-index.html", "⚔️", "聖剣リーグ ランキング一覧"),
+        ("holy-sword-league/Season2/聖剣リーグ_総合ランキング_第16ブロック_API版.html", "⚔️", "Season2 第16ブロック"),
+        ("holy-sword-league/Season2/聖剣リーグ_総合ランキング_第15ブロック_API版.html", "⚔️", "Season2 第15ブロック"),
+        ("holy-sword-league/Season2/聖剣リーグ_総合ランキング_第14ブロック_API版.html", "⚔️", "Season2 第14ブロック"),
+    ]),
+    ("炎龍", [
+        ("flame-dragon/flame-dragon-index.html", "🐲", "炎龍 ランキング一覧"),
+        ("flame-dragon/flame-area12.html", "🐲", "炎龍 第12エリア"),
+        ("flame-dragon/炎龍の覇者_総合ランキング_759-835鯖_API版_20261022.html", "🐲", "炎龍 759-835鯖（API版）"),
+        ("flame-dragon/炎龍の覇者_総合ランキング_778-849鯖_20260829.html", "🐲", "炎龍 778-849鯖（旧）"),
+    ]),
+    ("816鯖", [
+        ("kingdom-816/ranking-816.html", "🥚", "816鯖 ランキング（毎日9時更新）"),
+    ]),
+]
+
 NAV_TOOLS = [HOME] + [item for _, items in NAV_EVENT_GROUPS for item in items]
 # 一覧ページ（tools-index.html・useful.html）は個別のツールではないので、PAGE_GROUPS には別に足す（下記）
 
@@ -69,6 +89,10 @@ NAV_TOOLS = [HOME] + [item for _, items in NAV_EVENT_GROUPS for item in items]
 EVENT_GROUPS = [g for g in NAV_EVENT_GROUPS if g[0] != "便利ツール"]
 USEFUL_GROUPS = [g for g in NAV_EVENT_GROUPS if g[0] == "便利ツール"]
 PAGE_GROUPS = [
+    (
+        ["index.html"] + [rel_path for _, items in RANK_GROUPS for rel_path, _, _ in items],
+        RANK_GROUPS,
+    ),
     (
         [rel_path for _, items in EVENT_GROUPS for rel_path, _, _ in items],
         EVENT_GROUPS,
@@ -105,7 +129,7 @@ def build_sidebar(current_rel_path, event_groups):
             f'<span class="ks-icon">{icon}</span><span class="ks-label">{label}</span></a>'
         )
 
-    links = [link_html(*HOME)]
+    links = [link_html(*HOME), link_html(*MENU)]
     for event_name, items in event_groups:
         links.append(f'<div class="ks-group">{event_name}</div>')
         links.extend(link_html(*item) for item in items if item[0] not in HIDDEN_LINKS)

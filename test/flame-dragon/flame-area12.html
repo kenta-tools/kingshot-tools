@@ -116,6 +116,135 @@
 </style>
 </head>
 <body>
+<!-- ks-sidebar:start -->
+<style>
+  .ks-sidebar {
+    position: fixed; top: 0; left: 0; width: 220px; height: 100vh;
+    background: #1a2332; padding: 20px 14px; box-sizing: border-box;
+    overflow-y: auto; overflow-x: hidden;
+    font-family: 'Segoe UI','Hiragino Kaku Gothic ProN',Meiryo,sans-serif;
+    z-index: 99999;
+    transition: width 0.2s ease;
+  }
+  .ks-title-row { display: flex; align-items: center; gap: 8px; margin-bottom: 14px; }
+  .ks-sidebar .ks-title { color: #fff; font-weight: bold; font-size: 14px; white-space: nowrap; flex: 1; overflow: hidden; }
+  .ks-toggle-btn {
+    background: transparent; border: 1px solid #3a4a63; color: #c7d0dd; border-radius: 5px;
+    width: 24px; height: 24px; font-size: 13px; line-height: 1; cursor: pointer; flex: 0 0 auto;
+  }
+  .ks-toggle-btn:hover { background: #2a374d; }
+  .ks-sidebar nav { display: flex; flex-direction: column; }
+  .ks-sidebar .ks-link {
+    display: flex; align-items: flex-start; gap: 10px; padding: 8px 10px; border-radius: 6px; margin-bottom: 2px;
+    text-decoration: none; font-size: 12px; line-height: 1.35; color: #c7d0dd;
+  }
+  .ks-sidebar .ks-link .ks-icon { flex: 0 0 auto; width: 18px; text-align: center; margin-top: 1px; }
+  .ks-sidebar .ks-link .ks-label { white-space: normal; overflow-wrap: break-word; }
+  .ks-sidebar .ks-link.ks-active { background: #3a4a63; color: #fff; font-weight: bold; }
+  .ks-sidebar .ks-group {
+    color: #6b7993; font-size: 10px; font-weight: bold; letter-spacing: 0.05em;
+    text-transform: uppercase; padding: 10px 10px 4px; white-space: nowrap;
+  }
+  .ks-sidebar .ks-group:first-of-type { padding-top: 0; }
+  body.ks-collapsed .ks-sidebar .ks-group { display: none; }
+
+  .ks-open-btn {
+    display: none; position: fixed; top: 14px; left: 14px; z-index: 100001;
+    width: 34px; height: 34px; border-radius: 8px; border: none;
+    background: #1a2332; color: #fff; font-size: 16px; cursor: pointer;
+    align-items: center; justify-content: center;
+    box-shadow: 0 1px 4px rgba(0,0,0,0.25);
+  }
+
+  body { margin-left: 240px !important; transition: margin-left 0.2s ease; }
+
+  /* --- 折りたたみ：デスクトップではアイコンだけの細いレールにする --- */
+  body.ks-collapsed .ks-sidebar { width: 56px; padding-left: 8px; padding-right: 8px; }
+  body.ks-collapsed .ks-sidebar .ks-title { display: none; }
+  body.ks-collapsed .ks-title-row { justify-content: center; }
+  body.ks-collapsed .ks-sidebar .ks-label { display: none; }
+  body.ks-collapsed .ks-sidebar .ks-link { justify-content: center; padding: 8px 0; }
+  body.ks-collapsed { margin-left: 76px !important; }
+
+  /* --- モバイル対応：上部に固定バー（右上の☰で下にメニューを開く）。PCの折りたたみ状態は無視 --- */
+  .ks-menu-btn { display: none; }
+  @media (max-width: 760px) {
+    .ks-sidebar, body.ks-collapsed .ks-sidebar { width: 100% !important; height: 48px; padding: 0 12px !important; overflow: visible; }
+    .ks-title-row, body.ks-collapsed .ks-title-row { height: 48px; margin-bottom: 0; justify-content: flex-start; }
+    .ks-sidebar .ks-title, body.ks-collapsed .ks-sidebar .ks-title { display: block; font-size: 14px; }
+    .ks-toggle-btn, .ks-open-btn, body.ks-collapsed .ks-open-btn { display: none !important; }
+    .ks-menu-btn {
+      display: flex; margin-left: auto; flex: 0 0 auto; width: 40px; height: 34px; border-radius: 6px;
+      border: 1px solid #3a4a63; background: transparent; color: #fff; font-size: 18px; line-height: 1;
+      cursor: pointer; align-items: center; justify-content: center;
+    }
+    .ks-sidebar nav {
+      display: none; position: absolute; top: 48px; left: 0; right: 0; max-height: calc(100vh - 48px);
+      overflow-y: auto; background: #1a2332; padding: 6px 10px 12px; box-sizing: border-box;
+      box-shadow: 0 8px 18px rgba(0,0,0,0.35);
+    }
+    body.ks-menu-open .ks-sidebar nav { display: flex; }
+    .ks-sidebar .ks-link, body.ks-collapsed .ks-sidebar .ks-link { justify-content: flex-start; padding: 10px; font-size: 14px; }
+    .ks-sidebar .ks-label, body.ks-collapsed .ks-sidebar .ks-label { display: inline; }
+    .ks-sidebar .ks-group, body.ks-collapsed .ks-sidebar .ks-group { display: block; }
+    body, body.ks-collapsed { margin-left: 0 !important; padding-top: 56px !important; }
+  }
+
+  /* --- テーブル等の横はみ出し対策（モバイル幅のみ） --- */
+  @media (max-width: 760px) {
+    table { display: block; overflow-x: auto; max-width: 100%; -webkit-overflow-scrolling: touch; }
+    .card, .panel, .result-wrap { overflow-x: auto; }
+    img, pre, textarea { max-width: 100%; }
+  }
+</style>
+<div class="ks-sidebar">
+  <div class="ks-title-row">
+    <span class="ks-title">⚔️ キングショット</span>
+    <button type="button" class="ks-toggle-btn" id="ksToggleBtn" onclick="ksToggleSidebar()" aria-label="メニュー開閉">←</button>
+    <button type="button" class="ks-menu-btn" aria-label="メニュー" aria-expanded="false">☰</button>
+  </div>
+  <nav>
+    <a href="../index.html" class="ks-link" title="ランキングまとめ"><span class="ks-icon">🏠</span><span class="ks-label">ランキングまとめ</span></a><a href="../menu.html" class="ks-link" title="ツール・その他メニュー"><span class="ks-icon">🧭</span><span class="ks-label">ツール・その他メニュー</span></a><div class="ks-group">聖剣リーグ</div><a href="../holy-sword-league/holy-sword-league-index.html" class="ks-link" title="聖剣リーグ ランキング一覧"><span class="ks-icon">⚔️</span><span class="ks-label">聖剣リーグ ランキング一覧</span></a><a href="../holy-sword-league/Season2/聖剣リーグ_総合ランキング_第16ブロック_API版.html" class="ks-link" title="Season2 第16ブロック"><span class="ks-icon">⚔️</span><span class="ks-label">Season2 第16ブロック</span></a><a href="../holy-sword-league/Season2/聖剣リーグ_総合ランキング_第15ブロック_API版.html" class="ks-link" title="Season2 第15ブロック"><span class="ks-icon">⚔️</span><span class="ks-label">Season2 第15ブロック</span></a><a href="../holy-sword-league/Season2/聖剣リーグ_総合ランキング_第14ブロック_API版.html" class="ks-link" title="Season2 第14ブロック"><span class="ks-icon">⚔️</span><span class="ks-label">Season2 第14ブロック</span></a><div class="ks-group">炎龍</div><a href="flame-dragon-index.html" class="ks-link" title="炎龍 ランキング一覧"><span class="ks-icon">🐲</span><span class="ks-label">炎龍 ランキング一覧</span></a><a href="flame-area12.html" class="ks-link ks-active" title="炎龍 第12エリア"><span class="ks-icon">🐲</span><span class="ks-label">炎龍 第12エリア</span></a><a href="炎龍の覇者_総合ランキング_759-835鯖_API版_20261022.html" class="ks-link" title="炎龍 759-835鯖（API版）"><span class="ks-icon">🐲</span><span class="ks-label">炎龍 759-835鯖（API版）</span></a><a href="炎龍の覇者_総合ランキング_778-849鯖_20260829.html" class="ks-link" title="炎龍 778-849鯖（旧）"><span class="ks-icon">🐲</span><span class="ks-label">炎龍 778-849鯖（旧）</span></a><div class="ks-group">816鯖</div><a href="../kingdom-816/ranking-816.html" class="ks-link" title="816鯖 ランキング（毎日9時更新）"><span class="ks-icon">🥚</span><span class="ks-label">816鯖 ランキング（毎日9時更新）</span></a>
+  </nav>
+</div>
+<button type="button" class="ks-open-btn" onclick="ksToggleSidebar()" aria-label="メニューを開く">☰</button>
+<script>
+(function() {
+  var collapsed = false;
+  try { collapsed = localStorage.getItem("ksSidebarCollapsed") === "1"; } catch (e) {}
+  function applyBtn() {
+    var btn = document.getElementById("ksToggleBtn");
+    if (btn) btn.textContent = document.body.classList.contains("ks-collapsed") ? "→" : "←";
+  }
+  if (collapsed) document.body.classList.add("ks-collapsed");
+  document.addEventListener("DOMContentLoaded", applyBtn);
+  applyBtn();
+  window.ksToggleSidebar = function() {
+    var next = !document.body.classList.contains("ks-collapsed");
+    document.body.classList.toggle("ks-collapsed", next);
+    try { localStorage.setItem("ksSidebarCollapsed", next ? "1" : "0"); } catch (e) {}
+    applyBtn();
+  };
+  // スマホ幅のメニュー：☰で開閉。開いているときにメニューの外をタップしたら閉じ、そのタップは下の画面に通さない
+  function setMenuOpen(open) {
+    document.body.classList.toggle("ks-menu-open", open);
+    document.querySelectorAll(".ks-menu-btn").forEach(function(b) {
+      b.textContent = open ? "✕" : "☰";
+      b.setAttribute("aria-expanded", open ? "true" : "false");
+    });
+  }
+  function outsideMenu(t) {
+    return document.body.classList.contains("ks-menu-open") && !(t.closest && (t.closest(".ks-sidebar nav") || t.closest(".ks-menu-btn")));
+  }
+  window.addEventListener("mousedown", function(e) { if (outsideMenu(e.target)) e.preventDefault(); }, true);
+  window.addEventListener("click", function(e) {
+    if (e.target.closest && e.target.closest(".ks-menu-btn")) { setMenuOpen(!document.body.classList.contains("ks-menu-open")); return; }
+    if (outsideMenu(e.target)) { e.preventDefault(); e.stopPropagation(); setMenuOpen(false); }
+  }, true);
+})();
+</script>
+<!-- ks-sidebar:end -->
+
 <div class="page">
 
   <a class="back-top" href="../index.html">← TOP</a> <a class="back-top" href="flame-dragon-index.html">← 炎龍 ランキングまとめ</a>

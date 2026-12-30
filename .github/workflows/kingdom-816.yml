@@ -1,0 +1,39 @@
+# 816鯖ランキング（kingdom-816/ranking-816.html）の毎日更新。
+# 本番反映までは test/ 配下だけを更新する（出力先は kingdom816_refresh.py の KS_OUT_DIR で切り替え）。
+name: 816鯖ランキング 自動更新
+
+on:
+  schedule:
+    - cron: "0 0 * * *" # 毎日 00:00 UTC ＝ 日本時間 9:00（混雑で数十分遅れることがある）
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: ランキングを更新
+        env:
+          MIGHTPULSE_API_KEY: ${{ secrets.MIGHTPULSE_API_KEY }}
+        run: python3 .github/scripts/kingdom816_refresh.py
+      - name: 左メニューを入れ直す
+        run: python3 work/inject_sidebar.py --root test
+      - name: 変更をコミット・プッシュ
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add test/kingdom-816
+          if git diff --cached --quiet; then
+            echo "変更なし"
+          else
+            git commit -m "816鯖ランキング: 自動更新 ($(date -u +%Y-%m-%dT%H:%M:%SZ))"
+            git pull --rebase
+            git push
+          fi
