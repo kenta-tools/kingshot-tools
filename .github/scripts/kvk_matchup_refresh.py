@@ -93,8 +93,25 @@ REPO_ROOT = Path(__file__).resolve().parent.parent.parent
 SNAPSHOT_DIR = REPO_ROOT / ".github" / "data" / "kvk-matchup"
 
 
+_CALLS = []  # (時刻, コスト) 直近60秒のぶん。APIの上限は60回/分で、players/stats は人数ぶん数える
+
+
+def _throttle(cost, limit=55):
+    now = time.time()
+    while True:
+        now = time.time()
+        _CALLS[:] = [(t, c) for t, c in _CALLS if now - t < 60]
+        used = sum(c for _t, c in _CALLS)
+        if used + cost <= limit or not _CALLS:
+            break
+        time.sleep(max(1.0, 60 - (now - _CALLS[0][0]) + 0.5))
+    _CALLS.append((time.time(), cost))
+
+
 def get(path, params=None):
     url = BASE_URL + path
+    _cost = len(str(params.get("ids")).split(",")) if params and params.get("ids") else 1
+    _throttle(_cost)
     if params:
         query = "&".join(f"{k}={v}" for k, v in params.items() if v is not None)
         url += "?" + query
@@ -109,7 +126,11 @@ def get(path, params=None):
         except urllib.error.HTTPError as e:
             print(f"  HTTPエラー {e.code} on {url}")
             if e.code == 429:
-                time.sleep(5)
+                try:
+                    _wait = int(e.headers.get("Retry-After") or 5)
+                except (TypeError, ValueError):
+                    _wait = 5
+                time.sleep(min(max(_wait, 5), 65))
                 continue
             return None
         except (urllib.error.URLError, TimeoutError, OSError) as e:
@@ -302,25 +323,125 @@ def build_their_ranking_rows(their_people):
     return "\n".join(rows)
 
 
+def _fetch_power_stats(gids):
+    """宝石・領主装備・研究の総力を /players/stats で50人ずつ取得（合算ランキング用）"""
+    import time as _tm
+    stats = {}
+    pending = list(gids)
+    for _attempt in range(4):
+        nxt = []
+        for i in range(0, len(pending), 50):
+            chunk = pending[i:i + 50]
+            d = get("/players/stats", {"ids": ",".join(map(str, chunk)), "wait": 20})
+            if not d:
+                nxt += chunk
+                continue
+            for pl in d.get("players", []):
+                if pl.get("stats"):
+                    stats[int(pl["governor_id"])] = pl["stats"]
+            nxt += [g for g in chunk if g not in stats]
+            _tm.sleep(1)
+        pending = nxt
+        if not pending:
+            break
+        _tm.sleep(10)
+    return stats
+
+
+def _rk(n):
+    """順位の丸囲み：1位=金・2位=銀・3位=銅・4〜10位=白"""
+    if not n:
+        return "—"
+    if n <= 3:
+        return f'<span class="rk r{n}">{n}</span>'
+    if n <= 10:
+        return f'<span class="rk">{n}</span>'
+    return str(n)
+
+
 def build_combined_rows(our_people, their_people):
-    """うち・相手を合算し、秘境の試練のスコアが多い順に並べた全体ランキング（2026-11-29ユーザー指示）。どちら側かが分かる印を付ける"""
+    """うち・相手を合算した全体ランキング。ランキング表示ルール（2026-12-31ユーザー確定）：
+    総力 (ステージ)・2段ヘッダ・丸囲み順位・ブロック罫線。総合順位＝試練・マスター・ペット・研究の順位合計（ペット・研究は総力ベース）"""
     allp = [("our", p) for p in our_people] + [("their", p) for p in their_people]
-    allp.sort(key=lambda sp: -(sp[1]["trial"]["score"] if sp[1].get("trial") else -1))
-    rows = []
+    stats = _fetch_power_stats([t["gid"] for _s, t in allp])
+    for _s, t in allp:
+        st = stats.get(t["gid"]) or {}
+        for key, short in (("research_power", "rpw"), ("governor_gear_power", "gpw"), ("governor_charm_power", "cpw")):
+            v = (st.get(key) or {}).get("value")
+            t[short] = v
+    def score_of(t, short):
+        e = t.get(short)
+        return e["score"] if e and e.get("score") is not None else None
+    values = {
+        "trial": lambda t: score_of(t, "trial"),
+        "master": lambda t: score_of(t, "master"),
+        "pet": lambda t: (t.get("pet") or {}).get("power"),
+        "rpw": lambda t: t.get("rpw"),
+        "gpw": lambda t: t.get("gpw"),
+        "cpw": lambda t: t.get("cpw"),
+    }
+    rank = {}
+    for k, f in values.items():
+        scored = sorted([t for _s, t in allp if f(t) is not None], key=lambda t: -f(t))
+        rank[k] = {id(t): i + 1 for i, t in enumerate(scored)}
+    total_keys = ["trial", "master", "pet", "rpw"]
+    worst = {k: len(rank[k]) + 1 for k in total_keys}
+    scored_rows = []
+    for side, t in allp:
+        rs = [rank[k].get(id(t)) for k in total_keys]
+        total = sum(r if r else worst[k] for r, k in zip(rs, total_keys))
+        have = [r for r in rs if r]
+        scored_rows.append((total, min(have) if have else total, side, t))
+    scored_rows.sort(key=lambda x: (x[0], x[1]))
+
+    def pw_text(power, stage_entry):
+        st = stage_of(stage_entry["score"]) if stage_entry and stage_entry.get("score") is not None else None
+        if power is not None and st:
+            return f"{abbreviate(power)} ({st})"
+        if power is not None:
+            return abbreviate(power)
+        if st:
+            return f"— ({st})"
+        return None
+
+    def cells(t, rk_key, text):
+        if text is None:
+            return '<td class="num na blk">—</td><td class="num na">N/A</td>'
+        return f'<td class="num blk">{_rk(rank[rk_key].get(id(t)))}</td><td class="num">{text}</td>'
+
+    groups = [("試練", "ステージ数"), ("ペット", "総力 (ステージ)"), ("研究", "総力 (ステージ)"), ("領主装備", "総力 (ステージ)"), ("宝石", "総力 (ステージ)"), ("マスター", "総合力")]
+    top = "".join(f'<th class="num grp blk" colspan="2">{n}</th>' for n, _ in groups)
+    sub = "".join(f'<th class="num sub blk">順位</th><th class="num sub">{t}</th>' for _, t in groups)
+    head = (
+        '<thead>\n<tr>'
+        '<th class="num" rowspan="2">総合<br>順位</th><th class="num" rowspan="2">鯖内<br>順位</th><th rowspan="2">鯖／名前</th>'
+        + top + '<th class="num blk" rowspan="2">闘技場<br>ステージ</th></tr>\n'
+        '<tr class="sub-row">' + sub + '</tr>\n</thead>'
+    )
+    body = []
     side_rank = {"our": 0, "their": 0}
-    for i, (side, t) in enumerate(allp, start=1):
+    for i, (_tot, _best, side, t) in enumerate(scored_rows, start=1):
         side_rank[side] += 1
-        cells = "".join(f'<td class="cmp">{fmt_entry(t.get(short), short)}</td>' for short, _label in ROW_ORDER)
         badge = '<span class="side-badge our">うち</span>' if side == "our" else '<span class="side-badge their">相手</span>'
-        rows.append(
-            f'<tr class="side-{side}">'
-            f'<td class="num rankcell">{i}</td>'
-            f'<td class="num">{side_rank[side]}</td>'
-            f'<td>{badge}<span class="tag{" their-tag" if side == "their" else ""}">{esc(t["tag"])}</span> {esc(t["name"])}</td>'
-            f'{cells}'
-            f'</tr>'
+        trial_txt = fmt_entry(t.get("trial"), "trial") if t.get("trial") else None
+        master_txt = fmt_entry(t.get("master"), "master") if t.get("master") else None
+        pet_e = t.get("pet")
+        cell_html = (
+            cells(t, "trial", trial_txt)
+            + cells(t, "pet", pw_text((pet_e or {}).get("power"), pet_e))
+            + cells(t, "rpw", pw_text(t.get("rpw"), t.get("nexus")))
+            + cells(t, "gpw", pw_text(t.get("gpw"), t.get("molten")))
+            + cells(t, "cpw", pw_text(t.get("cpw"), t.get("crystal")))
+            + cells(t, "master", master_txt)
         )
-    return "\n".join(rows)
+        col = t.get("coliseum")
+        cell_html += f'<td class="num blk">{stage_of(col["score"]) if col and col.get("score") is not None else "—"}</td>'
+        body.append(
+            f'<tr class="side-{side}"><td class="num rankcell">{_rk(i)}</td><td class="num">{_rk(side_rank[side])}</td>'
+            f'<td>{badge}<span class="tag{" their-tag" if side == "their" else ""}">{esc(t["tag"])}</span> {esc(t["name"])}</td>'
+            f'{cell_html}</tr>'
+        )
+    return head + "\n<tbody>\n" + "\n".join(body) + "\n</tbody>"
 
 
 def build_rows(our_people, their_people):
@@ -482,6 +603,15 @@ HEAD = """<!DOCTYPE html>
   a{ color:var(--accent); }
   .back-top{ display:inline-block; font-size:13px; color:var(--ink-faint); text-decoration:none; margin-right:14px; margin-bottom:10px; }
   .back-top:hover{ text-decoration:underline; }
+  .rk-table th.grp{ text-align:center; border-bottom:1px solid var(--border); }
+  .rk-table th.blk, .rk-table td.blk{ border-left:2px solid var(--border); }
+  .rk-table th, .rk-table td{ padding:5px 5px; white-space:nowrap; }
+  .rk-table td.blk:not(:last-child) { width:1%; }
+  .rk-table .rk{ display:inline-flex; align-items:center; justify-content:center; width:1.55em; height:1.55em; border-radius:50%; border:2px solid #c9ced6; background:#fff; color:#333; font-weight:700; font-size:.85em; line-height:1; }
+  .rk-table .rk.r1{ border-color:#d4a017; background:#ffe48a; color:#6b4e00; }
+  .rk-table .rk.r2{ border-color:#9aa3ad; background:#e3e7ec; color:#444; }
+  .rk-table .rk.r3{ border-color:#b87333; background:#f1cfb3; color:#6a3b12; }
+  .rk-table td.na{ color:var(--ink-dim); }
 </style>
 </head>
 """
@@ -521,51 +651,8 @@ BODY = """<body>
     <div class="layout-main">
       <p class="legend">各ボードのセルは「うちの実数値 vs 相手の実数値」。多く勝ったボード数（0〜3）で、その順位の勝敗を決めています。上の「イベント」を選ぶと、うちの名前の横にそのイベントの参加登録（最初から／途中参加／不参加／未登録）が出ます。「≈」は名前が部分一致した推定です。推定・未登録の人は、右のプルダウンで登録者を選んで「紐づけ」を押すと、次回から自動で一致します。</p>
       <div class="table-wrap">
-      <table>
-      <thead>
-      <tr>
-        <th class="num">順位</th>
-        <th>うち</th>
-        <th>総合<br>（秘境の試練）</th>
-        <th>ペット<br>試練（総力）</th>
-        <th>マスター<br>全体総力</th>
-        <th>試練総合</th>
-        <th>闘技場</th>
-        <th>宝石</th>
-        <th>領主装備</th>
-        <th>研究</th>
-        <th>勝敗</th>
-        <th>相手</th>
-      </tr>
-      </thead>
-      <tbody>
-{rows}
-      </tbody>
-      </table>
-      </div>
-    </div>
-    <div class="layout-side">
-      <div class="side-title">📊 うち＋{opponent_label} 合算ランキング（秘境の試練の多い順・{combined_count}人）</div>
-      <div class="table-wrap">
-      <table>
-      <thead>
-      <tr>
-        <th class="num">全体<br>順位</th>
-        <th class="num">鯖内<br>順位</th>
-        <th>鯖／名前</th>
-        <th>総合</th>
-        <th>ペット<br>試練（総力）</th>
-        <th>マスター総力</th>
-        <th>試練総合</th>
-        <th>闘技場</th>
-        <th>宝石</th>
-        <th>領主装備</th>
-        <th>研究</th>
-      </tr>
-      </thead>
-      <tbody>
+      <table class="rk-table">
 {combined_rows}
-      </tbody>
       </table>
       </div>
     </div>
