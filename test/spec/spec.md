@@ -682,8 +682,8 @@ URL: https://kenta-tools.github.io/kingshot-tools/tools/gold-calculator.html
 - 総力は MightPulse API の /players/stats（research_power / governor_gear_power / governor_charm_power / pet_power）。ステージは試練ボード（knowledge_nexus / molten_fort / crystal_cave / forest_of_life）。
 - 突合せの対象は、うち・相手とも上位12人まで。毎日9時の自動更新も同じ表示（kvk_matchup_refresh.py）。
 
-## ランキングTOPと左メニュー（2026-12-31、テスト環境のみ・本番未反映）
+## ランキングTOPと左メニュー（2026-12-31）
 - サイト全体のTOP（index.html）は従来どおり（ツール・参加登録・チーム分け・問い合わせ等のカード）。ランキングのカードは「ランキング」1枚にまとめ、ランキングTOP（ranking/index.html）へ進む。
 - ランキングTOP（ranking/index.html）は、「聖剣リーグ」「炎龍」「816鯖」の3カードだけ。聖剣リーグ・炎龍は一覧ページから各ブロック・各エリアの詳細ページへ、816鯖は ranking-816.html がそのまま詳細ページ。
 - ランキング系ページの左メニューは「TOPへ（サイト全体のTOP）」「ランキングTOP」「聖剣リーグ」「炎龍」「816鯖」。詳細ページへのリンクはメニューに出さない（詳細ページ自体にはメニューが付く）。work/inject_sidebar.py の RANK_GROUPS / RANK_DETAIL_PAGES で管理。ツールのページのメニューの先頭「TOPへ」もサイト全体のTOP。
-- 816鯖ランキング（kingdom-816/ranking-816.html）：試練上位100人。ペット・研究・領主装備・宝石は「総力 (ステージ)」、順位は丸囲み、総合順位は試練・マスター・ペット・研究の4つの順位合計。毎日9時（日本時間）にGitHub Actions（kingdom-816.yml → kingdom816_refresh.py）が更新する。本番反映まではtest/だけを更新する。
+- 816鯖ランキング（kingdom-816/ranking-816.html）：試練上位100人。ペット・研究・領主装備・宝石は「総力 (ステージ)」、順位は丸囲み、総合順位は試練・マスター・ペット・研究の4つの順位合計。毎日9時（日本時間）にGitHub Actions（kingdom-816.yml → kingdom816_refresh.py）が更新する。

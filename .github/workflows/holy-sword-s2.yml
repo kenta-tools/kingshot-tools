@@ -24,6 +24,8 @@ jobs:
         env:
           MIGHTPULSE_API_KEY: ${{ secrets.MIGHTPULSE_API_KEY }}
         run: python3 .github/scripts/holy_sword_s2_refresh.py
+      - name: 左メニューを入れ直す
+        run: python3 work/inject_sidebar.py
       - name: 変更をコミット・プッシュ
         run: |
           git config user.name "github-actions[bot]"
