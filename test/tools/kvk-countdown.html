@@ -312,6 +312,17 @@
   </div>
 </div>
 
+<div class="panel" id="oppPanel" style="display:none;">
+  <h2>相手の設定（各タブの初期値）</h2>
+  <p class="save-note">ここに入れた「相手の秒数」「相手のペット時刻」が、各タブの初期値になります（各タブでも、その人だけ書き換えられます）。</p>
+  <div class="table-scroll" style="max-height:none;">
+  <table id="opp-table" style="min-width:0; width:auto;">
+    <thead><tr><th>名前</th><th>相手の秒数</th><th>相手の<br>ペット時刻</th></tr></thead>
+    <tbody id="opp-body"></tbody>
+  </table>
+  </div>
+</div>
+
 <div class="panel">
   <h2>チャット用テキスト</h2>
   <div class="chat-box" id="chat-box"></div>
@@ -1222,6 +1233,20 @@ function syncHdr1(){
   if(h1) rt.style.setProperty("--hdr1", h1.getBoundingClientRect().height + "px");
 }
 window.addEventListener("resize", syncHdr1);
+// 設定タブの「相手の設定」（相手の秒数・相手のペット時刻。各タブの初期値）
+function renderOppPanel(){
+  const panel = document.getElementById("oppPanel");
+  if(!panel) return;
+  const settings = isSettingsTab(curTab());
+  panel.style.display = settings ? "" : "none";
+  if(!settings) return;
+  const tb = document.getElementById("opp-body");
+  const rows = rosterRows.filter(r => (r.name || "").trim());
+  tb.innerHTML = rows.length ? rows.map(r => `<tr><td class="roster-name">${escapeAttr(r.name)}</td><td><input type="number" step="1" data-id="${r.id}" class="f-osec2" value="${r.opponentSec === "" || r.opponentSec == null ? "" : r.opponentSec}"></td><td><input type="text" data-id="${r.id}" class="f-optime2" value="${escapeAttr(r.oPetTime || "")}" placeholder="例 12:30"></td></tr>`).join("") : '<tr><td colspan="3" class="none">上の設定に名前を入れると、ここに並びます</td></tr>';
+  const byId = id => rosterRows.find(r => r.id === id);
+  tb.querySelectorAll(".f-osec2").forEach(inp => inp.addEventListener("input", () => { byId(inp.dataset.id).opponentSec = inp.value === "" ? "" : (parseFloat(inp.value) || 0); persistState(); }));
+  tb.querySelectorAll(".f-optime2").forEach(inp => inp.addEventListener("input", () => { byId(inp.dataset.id).oPetTime = inp.value; persistState(); }));
+}
 function renderRoster(){
   const settings = isSettingsTab(curTab());
   const table = document.getElementById("roster-table");
@@ -1230,6 +1255,7 @@ function renderRoster(){
   if(!settings) table.querySelectorAll("colgroup").forEach(c => c.remove());
   if(settings) renderSettingsTable(); else renderTabTable();
   refreshGroupDatalist();
+  renderOppPanel();
   syncHdr1();
 }
 
@@ -1277,6 +1303,7 @@ function renderSettingsTable(){
       const row = byId(inp.dataset.id);
       row.name = inp.value;
       refreshGroupSelects(); // グループの選択肢（名前）を出し直す
+      renderOppPanel(); // 相手の設定の名前も合わせる
       if(!row.petLevel){
         const lv = findRegUserPetLevel(row.name);
         if(lv){
@@ -1390,7 +1417,7 @@ function renderTabTable(){
       <td class="tg f-actual" data-id="${t.id}">${used ? Math.max(0, Math.round(used.sec - adjFor(s, t))) : "—"}</td>
       <td><input type="number" step="1" min="0" data-id="${t.id}" class="f-adjov${t.adjOv != null ? " overridden" : ""}" value="${adjFor(s, t)}" placeholder="${defaultAdj(s, t)}" title="このタブの遅延秒数。名前とグループが同じ人は初期値1。変えると黄色になり、空欄にすると初期値（${defaultAdj(s, t)}）に戻ります"></td>
       <td><input type="text" data-id="${t.id}" class="f-onameov${t.oNameOv != null ? " overridden" : ""}" list="opponentNameList" value="${t.oNameOv ? escapeAttr(t.oNameOv) : ""}" placeholder="${t.oNameOv === "" ? "（空欄にしています）" : escapeAttr(tabOpponentName(s))}" title="このタブだけの相手の名前。空欄にすると、突合せ／設定タブの値に戻ります"></td>
-      <td><input type="number" step="1" data-id="${t.id}" class="f-osecov${t.oSecOv != null ? " overridden" : ""}" value="${t.oSecOv !== null && t.oSecOv !== undefined && t.oSecOv !== "" ? t.oSecOv : ""}" placeholder="${t.oSecOv === "" ? "（空欄）" : (s.opponentSec === "" ? "" : s.opponentSec)}" title="このタブだけの相手の秒数。空欄にすると設定タブの値に戻ります"> ${t.oNameOv === "" ? `<button type="button" class="btn secondary small f-oreset" data-id="${t.id}" title="元の相手に戻す">戻す</button>` : ""}</td>
+      <td><input type="number" step="1" data-id="${t.id}" class="f-osecov${t.oSecOv != null ? " overridden" : ""}" value="${t.oSecOv !== null && t.oSecOv !== undefined && t.oSecOv !== "" ? t.oSecOv : (t.oSecOv === "" || s.opponentSec === "" || s.opponentSec == null ? "" : s.opponentSec)}" placeholder="${t.oSecOv === "" ? "（空欄）" : (s.opponentSec === "" ? "" : s.opponentSec)}" title="相手の秒数。初期値は設定タブの「相手の設定」の値。書き換えるとこのタブだけ変わり（黄色）、空欄にすると初期値に戻ります"> ${t.oNameOv === "" ? `<button type="button" class="btn secondary small f-oreset" data-id="${t.id}" title="元の相手に戻す">戻す</button>` : ""}</td>
       <td><input type="text" data-id="${t.id}" class="f-optimeov${t.oPetTime != null ? " overridden" : ""}" value="${escapeAttr(t.oPetTime != null ? t.oPetTime : (s.oPetTime || ""))}" placeholder="例 12:30" title="相手がペットを使った時刻のメモ（このタブだけ）"></td>`;
     tbody.appendChild(tr);
   });
