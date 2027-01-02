@@ -313,14 +313,15 @@
 </div>
 
 <div class="panel" id="oppPanel" style="display:none;">
-  <h2>相手の設定（各タブの初期値）</h2>
-  <p class="save-note">グループが自分の名前の人だけ入れられます（それ以外の人はグレーで入力できません）。ここに入れた「相手の秒数」「相手のペット時刻」が、各タブの初期値になります（各タブでも、その人だけ書き換えられます）。</p>
+  <h2>相手の名前</h2>
+  <p class="save-note">相手の名前・秒数・ペット時刻を入れておきます。各タブで相手の名前が同じ人には、ここの秒数・ペット時刻が初期値として入ります（各タブでも、その人だけ書き換えられます）。</p>
   <div class="table-scroll" style="max-height:none;">
   <table id="opp-table" style="min-width:0; width:auto;">
-    <thead><tr><th>名前</th><th>相手の秒数</th><th>相手の<br>ペット時刻</th></tr></thead>
+    <thead><tr><th>相手の名前</th><th>秒数</th><th>ペット<br>時刻</th><th></th></tr></thead>
     <tbody id="opp-body"></tbody>
   </table>
   </div>
+  <div class="row-actions"><button type="button" class="btn secondary small" id="oppAddBtn">＋相手を追加</button></div>
 </div>
 
 <div class="panel">
@@ -478,7 +479,8 @@ function fetchOpponentNames(){
     .then(r => r.ok ? r.json() : null)
     .then(data => {
       if(!data || !Array.isArray(data.names)) return;
-      document.getElementById("opponentNameList").innerHTML = data.names.map(n => `<option value="${escapeAttr(n)}">`).join("");
+      matchupNamesCache = data.names.slice();
+      refreshOppNameList();
       const note = document.getElementById("opponentNote");
       if(note) note.textContent = `相手候補: ${data.opponentLabel}（更新: ${formatTime(data.updatedAt)}）`;
     })
@@ -638,7 +640,7 @@ function applyServerTabs(serverTabs){
   const rec = sharedRec(true);
   const old = {};
   (rec.tabs || []).forEach(t => { old[t.id] = t; });
-  rec.tabs = serverTabs.map(t => { const o = old[t.id]; return Object.assign({}, t, o && o.draft ? { draft: o.draft } : {}); });
+  rec.tabs = serverTabs.map(t => { const o = old[t.id]; return Object.assign({}, t, o && o.draft ? { draft: o.draft } : {}, o && o.oppsDirty ? { opps: o.opps, oppsDirty: true } : {}); });
   sharedTabs = rec.tabs;
   if(!sharedTabs.some(t => t.id === sharedCurrentTabId)) sharedCurrentTabId = sharedTabs[0].id;
 }
@@ -713,7 +715,7 @@ function sharedSetSite(tabId, site){
 // --- 自分用（このブラウザだけ）の保存・読込。1つの入れ物にタブごとの行まで入れる ---
 function normTab(t){
   return { id: t.id, title: t.title || "名簿", kind: t.kind === "settings" ? "settings" : "tab", site: SITE_KEYS.includes(t.site) ? t.site : (t.kind === "settings" ? "" : "castle"),
-    matchupId: t.matchupId || "", timeFrom: t.timeFrom || "", timeTo: t.timeTo || "", rows: Array.isArray(t.rows) ? t.rows : [] };
+    matchupId: t.matchupId || "", timeFrom: t.timeFrom || "", timeTo: t.timeTo || "", opps: t.kind === "settings" && Array.isArray(t.opps) ? t.opps : undefined, rows: Array.isArray(t.rows) ? t.rows : [] };
 }
 function defaultPersonalTabs(){
   return [
@@ -734,7 +736,7 @@ function loadTabs(){
   currentTabId = SETTINGS_ID;
 }
 function savePersonalState(){
-  try { localStorage.setItem(PERSONAL_KEY, JSON.stringify({ tabs: tabs.map(t => ({ id: t.id, title: t.title, kind: t.kind, site: t.site, matchupId: t.matchupId, timeFrom: t.timeFrom || "", timeTo: t.timeTo || "", rows: t.rows })), current: currentTabId })); } catch(e){}
+  try { localStorage.setItem(PERSONAL_KEY, JSON.stringify({ tabs: tabs.map(t => ({ id: t.id, title: t.title, kind: t.kind, site: t.site, matchupId: t.matchupId, timeFrom: t.timeFrom || "", timeTo: t.timeTo || "", opps: t.opps, rows: t.rows })), current: currentTabId })); } catch(e){}
 }
 function saveTabs(){ savePersonalState(); }
 
@@ -1005,7 +1007,7 @@ document.getElementById("sharedReloadBtn").addEventListener("click", () => {
 });
 
 function sharedSaveRequest(tab, force){
-  return gasCall({ action: "kvkSave", eventId: currentEventId, tabId: tab.id, baseUpdatedAt: tab.updatedAt || "", force: !!force, rows: rosterRows });
+  return gasCall({ action: "kvkSave", eventId: currentEventId, tabId: tab.id, baseUpdatedAt: tab.updatedAt || "", force: !!force, rows: rosterRows, opps: isSettingsTab(tab) ? (tab.opps || []) : undefined });
 }
 document.getElementById("sharedSaveBtn").addEventListener("click", () => {
   if(!currentEventId){ sharedNoteSet("イベントを選んでください"); return; }
@@ -1026,6 +1028,7 @@ document.getElementById("sharedSaveBtn").addEventListener("click", () => {
     tab.rows = JSON.parse(rowsSig(rosterRows));
     tab.updatedAt = res.updatedAt || new Date().toISOString();
     delete tab.draft;
+    if(isSettingsTab(tab)) delete tab.oppsDirty;
     const rec = sharedRec(true);
     rec.updatedAt = tab.updatedAt;
     if(sharedTabs[0] === tab) rec.rows = tab.rows; // 古い画面との互換（最初のタブの名簿）
@@ -1233,20 +1236,43 @@ function syncHdr1(){
   if(h1) rt.style.setProperty("--hdr1", h1.getBoundingClientRect().height + "px");
 }
 window.addEventListener("resize", syncHdr1);
-// 設定タブの「相手の設定」（相手の秒数・相手のペット時刻。各タブの初期値）
+// --- 設定タブの「相手の名前」表（相手の名前・秒数・ペット時刻。うちの人とは関係なく入れる） ---
+let matchupNamesCache = [];
+function oppStore(){ const st = settingsTabOf(curTabs()); if(st && !Array.isArray(st.opps)) st.opps = []; return st; }
+function oppMarkDirty(){ const st = oppStore(); if(st && mode === "shared") st.oppsDirty = true; persistState(); refreshOppNameList(); }
+function refreshOppNameList(){
+  const st = settingsTabOf(curTabs());
+  const names = matchupNamesCache.slice();
+  ((st && st.opps) || []).forEach(o => { const n = (o.name || "").trim(); if(n && !names.includes(n)) names.push(n); });
+  const dl = document.getElementById("opponentNameList");
+  if(dl) dl.innerHTML = names.map(n => `<option value="${escapeAttr(n)}">`).join("");
+}
 function renderOppPanel(){
   const panel = document.getElementById("oppPanel");
   if(!panel) return;
   const settings = isSettingsTab(curTab());
   panel.style.display = settings ? "" : "none";
   if(!settings) return;
+  const st = oppStore(); if(!st) return;
   const tb = document.getElementById("opp-body");
-  const rows = rosterRows.filter(r => (r.name || "").trim());
-  const lockOf = r => ((r.group || "").trim() === (r.name || "").trim() ? "" : " disabled");
-  tb.innerHTML = rows.length ? rows.map(r => `<tr><td class="roster-name">${escapeAttr(r.name)}</td><td><input type="number" step="1" data-id="${r.id}"${lockOf(r)} class="f-osec2" value="${r.opponentSec === "" || r.opponentSec == null ? "" : r.opponentSec}"></td><td><input type="text" data-id="${r.id}"${lockOf(r)} class="f-optime2" value="${escapeAttr(r.oPetTime || "")}" placeholder="例 12:30"></td></tr>`).join("") : '<tr><td colspan="3" class="none">上の設定に名前を入れると、ここに並びます</td></tr>';
-  const byId = id => rosterRows.find(r => r.id === id);
-  tb.querySelectorAll(".f-osec2").forEach(inp => inp.addEventListener("input", () => { byId(inp.dataset.id).opponentSec = inp.value === "" ? "" : (parseFloat(inp.value) || 0); persistState(); }));
-  tb.querySelectorAll(".f-optime2").forEach(inp => inp.addEventListener("input", () => { byId(inp.dataset.id).oPetTime = inp.value; persistState(); }));
+  tb.innerHTML = st.opps.length ? st.opps.map(o => `<tr><td><input type="text" data-id="${o.id}" class="f-oname2" style="min-width:12em" value="${escapeAttr(o.name || "")}"></td><td><input type="number" step="1" data-id="${o.id}" class="f-osec2" style="width:4em" value="${o.sec === "" || o.sec == null ? "" : o.sec}"></td><td><input type="text" data-id="${o.id}" class="f-optime2" style="width:5em" value="${escapeAttr(o.petTime || "")}" placeholder="例 12:30"></td><td><button type="button" class="btn secondary small f-odel2" data-id="${o.id}">削除</button></td></tr>`).join("") : '<tr><td colspan="4" class="none">「＋相手を追加」で入れてください</td></tr>';
+  const by = id => st.opps.find(o => o.id === id);
+  tb.querySelectorAll(".f-oname2").forEach(inp => inp.addEventListener("input", () => { by(inp.dataset.id).name = inp.value; oppMarkDirty(); }));
+  tb.querySelectorAll(".f-osec2").forEach(inp => inp.addEventListener("input", () => { by(inp.dataset.id).sec = inp.value === "" ? "" : (parseFloat(inp.value) || 0); oppMarkDirty(); }));
+  tb.querySelectorAll(".f-optime2").forEach(inp => inp.addEventListener("input", () => { by(inp.dataset.id).petTime = inp.value; oppMarkDirty(); }));
+  tb.querySelectorAll(".f-odel2").forEach(b => b.addEventListener("click", () => { st.opps = st.opps.filter(o => o.id !== b.dataset.id); oppMarkDirty(); renderOppPanel(); }));
+}
+document.getElementById("oppAddBtn").addEventListener("click", () => {
+  const st = oppStore(); if(!st) return;
+  st.opps.push({ id: newId(), name: "", sec: "", petTime: "" });
+  oppMarkDirty();
+  renderOppPanel();
+});
+// 相手の名前から、設定タブの「相手の名前」表の行を探す
+function oppFor(name){
+  const n = (name || "").trim(); if(!n) return null;
+  const st = settingsTabOf(curTabs());
+  return ((st && st.opps) || []).find(o => (o.name || "").trim() === n) || null;
 }
 function renderRoster(){
   const settings = isSettingsTab(curTab());
@@ -1257,6 +1283,7 @@ function renderRoster(){
   if(settings) renderSettingsTable(); else renderTabTable();
   refreshGroupDatalist();
   renderOppPanel();
+  refreshOppNameList();
   syncHdr1();
 }
 
@@ -1379,7 +1406,10 @@ function tabOpponentName(s, t){
   const pair = m && (m.pairs || []).find(p => p.ourName === s.name.trim());
   return pair ? pair.theirName : (s.opponentName || "");
 }
-function tabOpponentSec(s, t){ return t && t.oSecOv != null ? t.oSecOv : s.opponentSec; }
+// 相手の秒数・ペット時刻の初期値：設定タブの「相手の名前」表（同じ名前の行）→なければ昔の設定タブの値
+function defaultOSec(s, t){ const o = oppFor(tabOpponentName(s, t)); return o && o.sec !== "" && o.sec != null ? o.sec : s.opponentSec; }
+function defaultOPetTime(s, t){ const o = oppFor(tabOpponentName(s, t)); return o && o.petTime ? o.petTime : (s.oPetTime || ""); }
+function tabOpponentSec(s, t){ return t && t.oSecOv != null ? t.oSecOv : defaultOSec(s, t); }
 function renderTabTable(){
   const tab = curTab();
   const site = SITE_KEYS.includes(tab.site) ? tab.site : "castle";
@@ -1402,6 +1432,7 @@ function renderTabTable(){
     if(!s) return;
     const site = siteFor(t, tab); // この行の向かう先
     const used = tabUsed(s, t, site);
+    const dsec = defaultOSec(s, t);
     const lock = isGroupLeader(s, t) ? "" : " disabled"; // グループが自分の名前の人だけ、相手を入れられる
     const tr = document.createElement("tr");
     if(t.off) tr.classList.add("row-off");
@@ -1419,8 +1450,8 @@ function renderTabTable(){
       <td class="tg f-actual" data-id="${t.id}">${used ? Math.max(0, Math.round(used.sec - adjFor(s, t))) : "—"}</td>
       <td><input type="number" step="1" min="0" data-id="${t.id}" class="f-adjov${t.adjOv != null ? " overridden" : ""}" value="${adjFor(s, t)}" placeholder="${defaultAdj(s, t)}" title="このタブの遅延秒数。名前とグループが同じ人は初期値1。変えると黄色になり、空欄にすると初期値（${defaultAdj(s, t)}）に戻ります"></td>
       <td><input type="text" data-id="${t.id}"${lock} class="f-onameov${t.oNameOv != null ? " overridden" : ""}" list="opponentNameList" value="${t.oNameOv ? escapeAttr(t.oNameOv) : ""}" placeholder="${t.oNameOv === "" ? "（空欄にしています）" : escapeAttr(tabOpponentName(s))}" title="このタブだけの相手の名前。空欄にすると、突合せ／設定タブの値に戻ります"></td>
-      <td><input type="number" step="1" data-id="${t.id}"${lock} class="f-osecov${t.oSecOv != null ? " overridden" : ""}" value="${t.oSecOv !== null && t.oSecOv !== undefined && t.oSecOv !== "" ? t.oSecOv : (t.oSecOv === "" || s.opponentSec === "" || s.opponentSec == null ? "" : s.opponentSec)}" placeholder="${t.oSecOv === "" ? "（空欄）" : (s.opponentSec === "" ? "" : s.opponentSec)}" title="相手の秒数。初期値は設定タブの「相手の設定」の値。書き換えるとこのタブだけ変わり（黄色）、空欄にすると初期値に戻ります"> ${t.oNameOv === "" ? `<button type="button" class="btn secondary small f-oreset" data-id="${t.id}" title="元の相手に戻す">戻す</button>` : ""}</td>
-      <td><input type="text" data-id="${t.id}"${lock} class="f-optimeov${t.oPetTime != null ? " overridden" : ""}" value="${escapeAttr(t.oPetTime != null ? t.oPetTime : (s.oPetTime || ""))}" placeholder="例 12:30" title="相手がペットを使った時刻のメモ（このタブだけ）"></td>`;
+      <td><input type="number" step="1" data-id="${t.id}"${lock} class="f-osecov${t.oSecOv != null ? " overridden" : ""}" value="${t.oSecOv !== null && t.oSecOv !== undefined && t.oSecOv !== "" ? t.oSecOv : (t.oSecOv === "" || dsec === "" || dsec == null ? "" : dsec)}" placeholder="${t.oSecOv === "" ? "（空欄）" : (dsec === "" || dsec == null ? "" : dsec)}" title="相手の秒数。初期値は設定タブの「相手の設定」の値。書き換えるとこのタブだけ変わり（黄色）、空欄にすると初期値に戻ります"> ${t.oNameOv === "" ? `<button type="button" class="btn secondary small f-oreset" data-id="${t.id}" title="元の相手に戻す">戻す</button>` : ""}</td>
+      <td><input type="text" data-id="${t.id}"${lock} class="f-optimeov${t.oPetTime != null ? " overridden" : ""}" value="${escapeAttr(t.oPetTime != null ? t.oPetTime : defaultOPetTime(s, t))}" placeholder="例 12:30" title="相手がペットを使った時刻のメモ（このタブだけ）"></td>`;
     tbody.appendChild(tr);
   });
   function byId(id){ return rosterRows.find(r => r.id === id); }
@@ -1435,6 +1466,12 @@ function renderTabTable(){
     const t = byId(id), s = sBy[t.id]; if(!t || !s) return;
     const off = !isGroupLeader(s, t);
     [".f-onameov", ".f-osecov", ".f-optimeov"].forEach(c => { const el = tbody.querySelector(c + `[data-id="${id}"]`); if(el) el.disabled = off; });
+  }
+  // 相手の名前を変えたら、書き換えていない秒数・ペット時刻の初期値も合わせる
+  function refreshOppDefaults(id){
+    const t = byId(id), s = sBy[t.id]; if(!t || !s) return;
+    if(t.oSecOv == null){ const el = tbody.querySelector(`.f-osecov[data-id="${id}"]`); if(el){ const d = defaultOSec(s, t); el.value = (d === "" || d == null) ? "" : d; } }
+    if(t.oPetTime == null){ const el = tbody.querySelector(`.f-optimeov[data-id="${id}"]`); if(el) el.value = defaultOPetTime(s, t); }
   }
   function refreshUsed(id){
     const t = byId(id), s = sBy[t.id]; if(!t || !s) return;
@@ -1463,7 +1500,7 @@ function renderTabTable(){
   tbody.querySelectorAll(".f-oblank").forEach(b => { b.addEventListener("click", () => { const t = byId(b.dataset.id); t.oNameOv = ""; t.oSecOv = ""; persistState(); renderRoster(); compute(); }); });
   tbody.querySelectorAll(".f-oreset").forEach(b => { b.addEventListener("click", () => { const t = byId(b.dataset.id); t.oNameOv = null; t.oSecOv = null; persistState(); renderRoster(); compute(); }); });
   tbody.querySelectorAll(".f-onameov").forEach(inp => {
-    inp.addEventListener("input", () => { const g = inp.value.trim(); byId(inp.dataset.id).oNameOv = g === "" ? null : g; inp.classList.toggle("overridden", g !== ""); persistState(); compute(); });
+    inp.addEventListener("input", () => { const g = inp.value.trim(); byId(inp.dataset.id).oNameOv = g === "" ? null : g; inp.classList.toggle("overridden", g !== ""); persistState(); refreshOppDefaults(inp.dataset.id); compute(); });
   });
   tbody.querySelectorAll(".f-osecov").forEach(inp => {
     inp.addEventListener("input", () => { const v = numOrNull(inp.value); byId(inp.dataset.id).oSecOv = v; inp.classList.toggle("overridden", v !== null); persistState(); compute(); });
