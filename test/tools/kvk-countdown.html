@@ -552,7 +552,8 @@ function groupFor(s, t){ return t && t.groupOv != null ? t.groupOv : (s.group ||
 function petAuto(s, site){ return null; }
 // 2027-01-02〜：ペットなしは 36・39・43 から選び、ペットありは固定（36→30／39→32／43→34）
 const PET_FIX = { 36: 30, 39: 32, 43: 34 };
-function petEff(s, site){ const p = s.plain[site]; if(p != null && PET_FIX[p] != null) return PET_FIX[p]; return s.petOv[site] != null ? s.petOv[site] : null; }
+function petEff(s, site){ const p = s.plain[site]; if(site === "castle" && p != null && PET_FIX[p] != null) return PET_FIX[p]; // 固定は王城だけ（砲台は手入力）
+   return s.petOv[site] != null ? s.petOv[site] : null; }
 function hasPetFor(s, site){ return petEff(s, site) != null; }
 // タブの行 t（設定の行 s）が、拠点 site で使う秒数。未入力なら null
 function tabUsed(s, t, site){
@@ -1251,13 +1252,14 @@ function refreshGroupDatalist(){
 }
 
 function plainSelHtml(row, site){
+  if(site !== "castle") return `<input type="number" data-id="${row.id}" data-site="${site}" class="f-plain" value="${row.plain[site] == null ? "" : row.plain[site]}">`;
   const cur = row.plain[site];
   const vals = Object.keys(PET_FIX).map(Number);
   if(cur != null && !vals.includes(cur)) vals.push(cur);
   return `<select data-id="${row.id}" data-site="${site}" class="f-plain"><option value=""></option>${vals.map(v => `<option value="${v}"${v === cur ? " selected" : ""}>${v}</option>`).join("")}</select>`;
 }
 function petCellHtml(row, site){
-  return `<input type="number" step="1" class="f-pet-site" readonly tabindex="-1" data-id="${row.id}" data-site="${site}" value="${formatPetCell(row, site)}" title="ペットありの秒数（ペットなしが36→30／39→32／43→34で固定）">`;
+  return `<input type="number" step="1" class="f-pet-site"${site === "castle" ? " readonly tabindex=\"-1\"" : ""} data-id="${row.id}" data-site="${site}" value="${formatPetCell(row, site)}" title="${site === "castle" ? "ペットありの秒数（ペットなしが36→30／39→32／43→34で固定）" : "ペットありの秒数（手入力。消すと空欄）"}">`;
 }
 
 // 設定タブの2段ヘッダ：2段目を固定する位置（1段目の高さ）。画面幅が変わって折り返しが変わったときも合わせる
@@ -1396,7 +1398,7 @@ function renderSettingsTable(){
     if(!row) return;
     SITE_KEYS.forEach(k => {
       const cell = tbody.querySelector(`.f-pet-site[data-id="${id}"][data-site="${k}"]`);
-      if(cell) cell.value = formatPetCell(row, k);
+      if(cell && (k === "castle" || row.petOv[k] == null)) cell.value = formatPetCell(row, k);
     });
   }
   tbody.querySelectorAll(".f-name").forEach(inp => {
