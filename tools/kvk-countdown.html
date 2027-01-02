@@ -524,7 +524,10 @@ function newTabRow(data){
 // このタブで使う遅延秒数・グループ（タブごとの上書きがあればそれ、無ければ設定タブの値）
 // この行の向かう先（行ごとの指定があればそれ、無ければタブの向かう先）
 function siteFor(t, tab){ return t && t.siteOv ? t.siteOv : (tab && SITE_KEYS.includes(tab.site) ? tab.site : "castle"); }
-function adjFor(s, t){ return t && t.adjOv != null ? t.adjOv : (s.adj || 0); }
+// 名前とグループが同じ人（グループのリーダー）は、遅延秒数の初期値が1（このタブで入れ直せば、その値が優先）
+function isGroupLeader(s, t){ const g = (groupFor(s, t) || '').trim(); return !!g && !NO_GROUP.has(g) && g === (s.name || '').trim(); }
+function defaultAdj(s, t){ const b = s.adj || 0; return b > 0 ? b : (isGroupLeader(s, t) ? 1 : 0); }
+function adjFor(s, t){ return t && t.adjOv != null ? t.adjOv : defaultAdj(s, t); }
 function groupFor(s, t){ return t && t.groupOv != null ? t.groupOv : (s.group || ''); }
 // 設定の行 s の、拠点 site の「ペットあり」秒数：手入力の上書きがあればそれ、無ければペットLvから計算
 // 2027-01-02〜：ペットLvからの自動計算は一旦やめ、ペットありは手入力の値だけを使う（marchWithPetは残してある）
@@ -1385,7 +1388,7 @@ function renderTabTable(){
       <td class="pet-use"><input type="checkbox" data-id="${t.id}" class="f-own" ${t.own ? "checked" : ""}></td>
       <td class="tg f-target" data-id="${t.id}">${used ? Math.round(used.sec) : "—"}</td>
       <td class="tg f-actual" data-id="${t.id}">${used ? Math.max(0, Math.round(used.sec - adjFor(s, t))) : "—"}</td>
-      <td><input type="number" step="1" min="0" data-id="${t.id}" class="f-adjov${t.adjOv != null ? " overridden" : ""}" value="${t.adjOv != null ? t.adjOv : ""}" placeholder="${s.adj || 0}" title="このタブだけの遅延秒数。空欄にすると設定タブの値（${s.adj || 0}）に戻ります"></td>
+      <td><input type="number" step="1" min="0" data-id="${t.id}" class="f-adjov${t.adjOv != null ? " overridden" : ""}" value="${adjFor(s, t)}" placeholder="${defaultAdj(s, t)}" title="このタブの遅延秒数。名前とグループが同じ人は初期値1。変えると黄色になり、空欄にすると初期値（${defaultAdj(s, t)}）に戻ります"></td>
       <td><input type="text" data-id="${t.id}" class="f-onameov${t.oNameOv != null ? " overridden" : ""}" list="opponentNameList" value="${t.oNameOv ? escapeAttr(t.oNameOv) : ""}" placeholder="${t.oNameOv === "" ? "（空欄にしています）" : escapeAttr(tabOpponentName(s))}" title="このタブだけの相手の名前。空欄にすると、突合せ／設定タブの値に戻ります"></td>
       <td><input type="number" step="1" data-id="${t.id}" class="f-osecov${t.oSecOv != null ? " overridden" : ""}" value="${t.oSecOv !== null && t.oSecOv !== undefined && t.oSecOv !== "" ? t.oSecOv : ""}" placeholder="${t.oSecOv === "" ? "（空欄）" : (s.opponentSec === "" ? "" : s.opponentSec)}" title="このタブだけの相手の秒数。空欄にすると設定タブの値に戻ります"> ${t.oNameOv === "" ? `<button type="button" class="btn secondary small f-oreset" data-id="${t.id}" title="元の相手に戻す">戻す</button>` : ""}</td>
       <td><input type="text" data-id="${t.id}" class="f-optimeov${t.oPetTime != null ? " overridden" : ""}" value="${escapeAttr(t.oPetTime != null ? t.oPetTime : (s.oPetTime || ""))}" placeholder="例 12:30" title="相手がペットを使った時刻のメモ（このタブだけ）"></td>`;
@@ -1393,6 +1396,11 @@ function renderTabTable(){
   });
   function byId(id){ return rosterRows.find(r => r.id === id); }
   // 対象秒数・実際に使う秒数を、入力に合わせてその場で更新する
+  // グループを変えたら、遅延を直していない行の遅延秒数（初期値）も合わせる
+  function refreshAdj(id){
+    const t = byId(id), s = sBy[t.id]; if(!t || !s || t.adjOv != null) return;
+    const el = tbody.querySelector(`.f-adjov[data-id="${id}"]`); if(el){ el.value = defaultAdj(s, t); el.placeholder = defaultAdj(s, t); }
+  }
   function refreshUsed(id){
     const t = byId(id), s = sBy[t.id]; if(!t || !s) return;
     const u = tabUsed(s, t, siteFor(t, tab));
@@ -1426,7 +1434,7 @@ function renderTabTable(){
     inp.addEventListener("input", () => { const v = numOrNull(inp.value); byId(inp.dataset.id).oSecOv = v; inp.classList.toggle("overridden", v !== null); persistState(); compute(); });
   });
   tbody.querySelectorAll(".f-grpov").forEach(inp => {
-    inp.addEventListener("input", () => { const g = inp.value.trim(); byId(inp.dataset.id).groupOv = g === "" ? null : g; inp.classList.toggle("overridden", g !== ""); persistState(); compute(); });
+    inp.addEventListener("input", () => { const g = inp.value.trim(); byId(inp.dataset.id).groupOv = g === "" ? null : g; inp.classList.toggle("overridden", g !== ""); persistState(); refreshAdj(inp.dataset.id); refreshUsed(inp.dataset.id); compute(); });
   });
   tbody.querySelectorAll(".f-use").forEach(cb => {
     cb.addEventListener("change", () => { byId(cb.dataset.id).usePet = cb.checked; persistState(); renderRoster(); });
