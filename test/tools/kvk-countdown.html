@@ -77,6 +77,7 @@
   /* 名簿タブ：対象外は縦書き、行先は全角3文字が入る幅 */
   #roster-table th.col-off{ writing-mode:vertical-rl; text-orientation:upright; white-space:nowrap; padding:6px 4px; letter-spacing:2px; }
   #roster-table th.col-site, #roster-table td select.f-site{ min-width:5.2em; }
+  .opp-rank{ display:inline-block; min-width:2.4em; font-weight:bold; color:var(--accent); }
   .mv{ display:inline-flex; flex-direction:column; vertical-align:middle; margin-right:2px; }
   .mv-btn{ border:1px solid #ccc; background:#fff; color:#555; font-size:9px; line-height:1; padding:1px 4px; cursor:pointer; }
   .mv-btn:hover{ background:#eef1f7; color:var(--accent); }
@@ -1242,18 +1243,19 @@ let matchupNamesCache = [];
 function oppStore(){ const st = settingsTabOf(curTabs()); if(st && !Array.isArray(st.opps)) st.opps = []; return st; }
 function oppMarkDirty(){ const st = oppStore(); if(st && mode === "shared") st.oppsDirty = true; persistState(); refreshOppNameList(); }
 // 各タブの「相手の名前」プルダウンの選択肢：設定タブの「相手の名前」表＋突合せの相手の全員（いま選んでいる名前が無ければ足す）
+// 突合せの相手の順位（相手の上位12位。順位順に並んでいる）。突合せに無い名前は0
+function oppRank(name){ const i = matchupNamesCache.indexOf((name || "").trim()); return i >= 0 ? i + 1 : 0; }
 function oppAllNames(){
   const st = settingsTabOf(curTabs());
-  const names = [];
-  ((st && st.opps) || []).forEach(o => { const n = (o.name || "").trim(); if(n && !names.includes(n)) names.push(n); });
-  matchupNamesCache.forEach(n => { if(n && !names.includes(n)) names.push(n); });
+  const names = matchupNamesCache.slice(); // 突合せの相手：順位順
+  ((st && st.opps) || []).forEach(o => { const n = (o.name || "").trim(); if(n && !names.includes(n)) names.push(n); }); // 自分で入れた相手は最後に
   return names;
 }
 function oppOptionsHtml(cur, overridden){
   const names = oppAllNames();
   if(cur && !names.includes(cur)) names.push(cur);
   return '<option value=""' + (cur === "" ? " selected" : "") + '>（なし）</option>'
-    + names.map(n => '<option value="' + escapeAttr(n) + '"' + (n === cur ? " selected" : "") + '>' + escapeAttr(n) + '</option>').join("")
+    + names.map(n => { const r = oppRank(n); return '<option value="' + escapeAttr(n) + '"' + (n === cur ? " selected" : "") + '>' + (r ? r + "位　" : "") + escapeAttr(n) + '</option>'; }).join("")
     + (overridden ? '<option value="__reset">↺ 初期値に戻す</option>' : "");
 }
 function refreshOppNameList(){
@@ -1275,9 +1277,13 @@ function renderOppPanel(){
   const have = new Set(st.opps.map(o => (o.name || "").trim()));
   const virt = matchupNamesCache.filter(n => n && !have.has(n));
   const numV = v => (v === "" || v == null ? "" : v);
-  const real = st.opps.map(o => `<tr><td><input type="text" data-id="${o.id}" class="f-oname2" style="min-width:12em" value="${escapeAttr(o.name || "")}"></td><td><input type="number" step="1" data-id="${o.id}" class="f-osec2" style="width:4em" value="${numV(o.sec)}"></td><td><input type="text" data-id="${o.id}" class="f-optime2" style="width:5em" value="${escapeAttr(o.petTime || "")}" placeholder="例 12:30"></td><td><button type="button" class="btn secondary small f-odel2" data-id="${o.id}">削除</button></td></tr>`);
-  const virtual = virt.map(n => `<tr><td class="roster-name" data-vname="${escapeAttr(n)}">${escapeAttr(n)}</td><td><input type="number" step="1" data-vname="${escapeAttr(n)}" class="f-osec2" style="width:4em" value=""></td><td><input type="text" data-vname="${escapeAttr(n)}" class="f-optime2" style="width:5em" value="" placeholder="例 12:30"></td><td></td></tr>`);
-  tb.innerHTML = (real.length || virtual.length) ? real.concat(virtual).join("") : '<tr><td colspan="4" class="none">「＋相手を追加」で入れてください</td></tr>';
+  const rk = n => { const r = oppRank(n); return r ? `<span class="opp-rank">${r}位</span> ` : ""; };
+  const byRank = (x, y) => { const a = oppRank(x) || 999, b = oppRank(y) || 999; return a - b; };
+  const sortedOpps = st.opps.slice().sort((x, y) => byRank(x.name, y.name));
+  const real = sortedOpps.map(o => `<tr><td>${rk(o.name)}<input type="text" data-id="${o.id}" class="f-oname2" style="min-width:11em" value="${escapeAttr(o.name || "")}"></td><td><input type="number" step="1" data-id="${o.id}" class="f-osec2" style="width:4em" value="${numV(o.sec)}"></td><td><input type="text" data-id="${o.id}" class="f-optime2" style="width:5em" value="${escapeAttr(o.petTime || "")}" placeholder="例 12:30"></td><td><button type="button" class="btn secondary small f-odel2" data-id="${o.id}">削除</button></td></tr>`);
+  const virtual = virt.map(n => `<tr><td class="roster-name" data-vname="${escapeAttr(n)}">${rk(n)}${escapeAttr(n)}</td><td><input type="number" step="1" data-vname="${escapeAttr(n)}" class="f-osec2" style="width:4em" value=""></td><td><input type="text" data-vname="${escapeAttr(n)}" class="f-optime2" style="width:5em" value="" placeholder="例 12:30"></td><td></td></tr>`);
+  const merged = sortedOpps.map((o, i) => ({ r: oppRank(o.name) || 999, h: real[i] })).concat(virt.map((n, i) => ({ r: oppRank(n) || 999, h: virtual[i] }))).map((e, i) => Object.assign(e, { i })).sort((x, y) => x.r - y.r || x.i - y.i).map(e => e.h); // 突合せの順位順（順位なしは最後）
+  tb.innerHTML = merged.length ? merged.join("") : '<tr><td colspan="4" class="none">「＋相手を追加」で入れてください</td></tr>';
   // 行の相手を取り出す（突合せの相手の行は、最初に入力した時点で表の行になる）
   const by = id => st.opps.find(o => o.id === id);
   function oppOf(inp){
@@ -1288,7 +1294,7 @@ function renderOppPanel(){
     const tr = inp.closest("tr");
     tr.querySelectorAll("[data-vname]").forEach(el => { el.dataset.id = o.id; delete el.dataset.vname; });
     const nameTd = tr.querySelector("td.roster-name");
-    if(nameTd){ nameTd.outerHTML = '<td><input type="text" data-id="' + o.id + '" class="f-oname2" style="min-width:12em" value="' + escapeAttr(name) + '"></td>'; const ni = tr.querySelector(".f-oname2"); ni.addEventListener("input", () => { by(ni.dataset.id).name = ni.value; oppMarkDirty(); }); }
+    if(nameTd){ nameTd.outerHTML = '<td>' + rk(name) + '<input type="text" data-id="' + o.id + '" class="f-oname2" style="min-width:11em" value="' + escapeAttr(name) + '"></td>'; const ni = tr.querySelector(".f-oname2"); ni.addEventListener("input", () => { by(ni.dataset.id).name = ni.value; oppMarkDirty(); }); }
     const del = tr.lastElementChild; if(del && !del.children.length) del.innerHTML = '<button type="button" class="btn secondary small f-odel2" data-id="' + o.id + '">削除</button>';
     const db = tr.querySelector(".f-odel2"); if(db) db.addEventListener("click", () => { st.opps = st.opps.filter(x => x.id !== db.dataset.id); oppMarkDirty(); renderOppPanel(); });
     return o;
