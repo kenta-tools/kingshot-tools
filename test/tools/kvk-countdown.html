@@ -247,8 +247,8 @@
   <h2 id="rosterTitle">名簿</h2>
   <p class="save-note" id="rosterHelp"></p>
   <div class="cfg-row" id="siteRow" style="display:none;">
-    <label><b>このタブで使う行軍秒数（王城／砲台）:</b> <select id="siteSelect" class="ve-exempt"></select></label>
-    <span class="save-note">このタブは、設定タブの全員の「この拠点の到着秒数」で計算します</span>
+    <label><b>このタブの向かう先（全員の初期値）:</b> <select id="siteSelect" class="ve-exempt"></select></label>
+    <span class="save-note">設定タブの「向かう先の到着秒数」で計算します。表の「向かう先」列で、人ごとに変えられます</span>
   </div>
   <p class="save-note" id="opponentNote">相手候補: （KvK相手突合せがまだ作られていません）</p>
   <div class="table-scroll">
@@ -483,9 +483,12 @@ function newTabRow(data){
   const os = numOrNull(d.ownSec);
   const ao = numOrNull(d.adjOv); // このタブだけの遅延秒数（null＝設定タブの値を使う）
   const go = d.groupOv != null && String(d.groupOv).trim() !== '' ? String(d.groupOv).trim() : null; // このタブだけのグループ（null＝設定タブの値）
-  return { id: d.id, usePet: d.usePet !== false, own: !!d.own, ownSec: os === null ? null : Math.round(os), adjOv: ao === null ? null : Math.max(0, ao), groupOv: go, off: !!d.off, oNameOv: d.oNameOv === "" ? "" : (d.oNameOv != null && String(d.oNameOv).trim() !== '' ? String(d.oNameOv).trim() : null), oSecOv: d.oSecOv === "" ? "" : numOrNull(d.oSecOv) }; // oNameOv/oSecOv：null＝元の値、""＝このタブでは空欄にする
+  const so = SITE_KEYS.includes(d.siteOv) ? d.siteOv : null; // この行だけの向かう先（null＝タブの向かう先）
+  return { id: d.id, siteOv: so, usePet: d.usePet !== false, own: !!d.own, ownSec: os === null ? null : Math.round(os), adjOv: ao === null ? null : Math.max(0, ao), groupOv: go, off: !!d.off, oNameOv: d.oNameOv === "" ? "" : (d.oNameOv != null && String(d.oNameOv).trim() !== '' ? String(d.oNameOv).trim() : null), oSecOv: d.oSecOv === "" ? "" : numOrNull(d.oSecOv) }; // oNameOv/oSecOv：null＝元の値、""＝このタブでは空欄にする
 }
 // このタブで使う遅延秒数・グループ（タブごとの上書きがあればそれ、無ければ設定タブの値）
+// この行の向かう先（行ごとの指定があればそれ、無ければタブの向かう先）
+function siteFor(t, tab){ return t && t.siteOv ? t.siteOv : (tab && SITE_KEYS.includes(tab.site) ? tab.site : "castle"); }
 function adjFor(s, t){ return t && t.adjOv != null ? t.adjOv : (s.adj || 0); }
 function groupFor(s, t){ return t && t.groupOv != null ? t.groupOv : (s.group || ''); }
 // 設定の行 s の、拠点 site の「ペットあり」秒数：手入力の上書きがあればそれ、無ければペットLvから計算
@@ -852,12 +855,13 @@ function loadPersonalIntoState(){
 // タブを開き直したときの画面の出し直し
 function afterTabLoad(){
   const settings = isSettingsTab(curTab());
-  ["importRow", "fillRow", "addRowRow"].forEach(id => { const el = document.getElementById(id); if(el) el.style.display = settings ? "" : "none"; });
+  ["importRow", "addRowRow"].forEach(id => { const el = document.getElementById(id); if(el) el.style.display = settings ? "" : "none"; });
   document.getElementById("siteRow").style.display = settings ? "none" : "flex";
-  document.getElementById("rosterTitle").textContent = settings ? "設定（全員の名前・各拠点の到着秒数・遅延・ペット・グループ・相手）" : "名簿（" + (curTab() ? curTab().title : "") + "）";
+  document.getElementById("fillRow").style.display = "none"; // 設定タブに「相手の名前」欄が無くなったため、自動入力は使わない（相手はタブ側の突合せから出ます）
+  document.getElementById("rosterTitle").textContent = settings ? "設定（全員の名前・グループ・各拠点の到着秒数）" : "名簿（" + (curTab() ? curTab().title : "") + "）";
   document.getElementById("rosterHelp").innerHTML = settings
-    ? "ここで入れた「到着秒数（ペットなし）」が元です。「ペットあり」はペットLvから自動で入ります（Lv8は÷1.2で切り捨て）。<b>ペットありを直接書き換えると黄色になり</b>、その拠点だけ入れた値を使います（↺か、欄を空にして確定すると自動に戻ります）。名簿1・名簿2…のタブは、ここの全員を参照して計算します。"
-    : "全員は「設定」タブから自動で並びます（名前・遅延・グループ・相手は設定タブの値）。<b>採用</b>：ペットありの秒数を使う。<b>個別入力</b>：ONにした人だけ、このタブの中で秒数を直接直せます（設定タブの値は変わりません）。";
+    ? "ここで入れた「到着秒数（ペットなし）」が元です。「ペットあり」はペットLv（未設定はLv8）から自動で入ります（Lv8は÷1.2で切り捨て）。<b>グループ</b>は、設定タブの名前から選びます。<b>ペットありを直接書き換えると黄色になり</b>、その拠点だけ入れた値を使います（↺か、欄を空にして確定すると自動に戻ります）。名簿1・名簿2…のタブは、ここの全員を参照して計算します。"
+    : "全員は「設定」タブから自動で並びます（名前・遅延・グループ・相手は設定タブの値）。<b>採用</b>：ペットありの秒数を使う。<b>向かう先</b>：人ごとに王城／砲台を選べます（初期値は上の「このタブの向かう先」）。<b>個別入力</b>：ONにした人だけ、このタブの中で秒数を直接直せます（設定タブの値は変わりません）。";
   renderTabBar();
   renderSiteSelect();
   renderMatchupSelect();
@@ -1079,9 +1083,29 @@ function removeRow(id){
   renderRoster();
   persistState();
 }
+// グループの選択肢：設定タブに入っている「名前」（グループ名＝リーダーの名前）と、すでに使われているグループ名
+function groupChoices(){
+  const list = [];
+  settingsRowsNow().forEach(r => { const n = (r.name || "").trim(); if(n && !list.includes(n)) list.push(n); });
+  settingsRowsNow().forEach(r => { if(r.group && !NO_GROUP.has(r.group) && !list.includes(r.group)) list.push(r.group); });
+  return list;
+}
+function groupOptionsHtml(current){
+  const cur = current || "";
+  const list = groupChoices();
+  if(cur && !list.includes(cur)) list.push(cur);
+  return `<option value=""${cur === "" ? " selected" : ""}>（なし）</option>` + list.map(g => `<option value="${escapeAttr(g)}"${g === cur ? " selected" : ""}>${escapeAttr(g)}</option>`).join("");
+}
+// 名前を打つたびに、設定タブのグループ欄の選択肢を出し直す（選んでいる値は保つ）
+function refreshGroupSelects(){
+  const rows = rosterRows;
+  document.querySelectorAll("#roster-body select.f-group").forEach(sel => {
+    const r = rows.find(x => x.id === sel.dataset.id);
+    sel.innerHTML = groupOptionsHtml(r ? r.group : sel.value);
+  });
+}
 function refreshGroupDatalist(){
-  const seen = [];
-  settingsRowsNow().forEach(r => { if(r.group && !NO_GROUP.has(r.group) && !seen.includes(r.group)) seen.push(r.group); });
+  const seen = groupChoices();
   document.getElementById("groupDatalist").innerHTML = seen.map(g => `<option value="${escapeAttr(g)}">`).join("");
 }
 
@@ -1103,10 +1127,10 @@ function renderSettingsTable(){
   const thead = document.getElementById("roster-head");
   thead.innerHTML = `
     <tr>
-      <th rowspan="2" style="min-width:110px">名前</th>
+      <th rowspan="2" style="min-width:110px">名前</th><th rowspan="2">グループ</th>
       ${SITES.map(s => `<th colspan="2">${s.label}<br>到着秒数</th>`).join("")}
-      <th rowspan="2">遅延秒数</th><th rowspan="2">速度ペットLv</th><th rowspan="2">ペットを使った時刻<br><span style="font-weight:400;font-size:.75em">（メモ）</span></th>
-      <th rowspan="2">グループ</th><th rowspan="2">相手の名前</th><th rowspan="2">相手の秒数</th><th rowspan="2">相手がペットを使った時刻<br><span style="font-weight:400;font-size:.75em">（メモ）</span></th><th rowspan="2"></th>
+      <th rowspan="2">ペットを使った時刻<br><span style="font-weight:400;font-size:.75em">（メモ）</span></th>
+      <th rowspan="2">相手がペットを使った時刻<br><span style="font-weight:400;font-size:.75em">（メモ）</span></th><th rowspan="2"></th>
     </tr>
     <tr>${SITES.map(() => "<th>ペットなし</th><th>ペットあり</th>").join("")}</tr>`;
   const tbody = document.getElementById("roster-body");
@@ -1115,13 +1139,9 @@ function renderSettingsTable(){
     const tr = document.createElement("tr");
     tr.innerHTML = `
       <td class="roster-name"><input type="text" data-id="${row.id}" class="f-name" list="regUserList" value="${escapeAttr(row.name)}"></td>
+      <td><select data-id="${row.id}" class="f-group">${groupOptionsHtml(row.group, row.id)}</select></td>
       ${SITES.map(s => `<td><input type="number" data-id="${row.id}" data-site="${s.k}" class="f-plain" value="${row.plain[s.k] == null ? "" : row.plain[s.k]}"></td><td class="march-pet-cell">${petCellHtml(row, s.k)}</td>`).join("")}
-      <td><input type="number" data-id="${row.id}" class="f-adj" value="${row.adj}" min="0"></td>
-      <td><select data-id="${row.id}" class="f-pet">${buildPetOptions(row.petLevel)}</select></td>
       <td><input type="text" data-id="${row.id}" class="f-ptime" value="${escapeAttr(row.petTime)}" placeholder="例 12:30"></td>
-      <td><input type="text" data-id="${row.id}" class="f-group" list="groupDatalist" value="${escapeAttr(row.group)}"></td>
-      <td><input type="text" data-id="${row.id}" class="f-oname" list="opponentNameList" value="${escapeAttr(row.opponentName)}"></td>
-      <td><input type="number" data-id="${row.id}" class="f-osec" value="${row.opponentSec}"></td>
       <td><input type="text" data-id="${row.id}" class="f-optime" value="${escapeAttr(row.oPetTime)}" placeholder="例 12:30"></td>
       <td><button type="button" class="btn secondary small" onclick="removeRow('${row.id}')">削除</button></td>
     `;
@@ -1141,6 +1161,7 @@ function renderSettingsTable(){
     inp.addEventListener("input", () => {
       const row = byId(inp.dataset.id);
       row.name = inp.value;
+      refreshGroupSelects(); // グループの選択肢（名前）を出し直す
       if(!row.petLevel){
         const lv = findRegUserPetLevel(row.name);
         if(lv){
@@ -1196,7 +1217,7 @@ function renderSettingsTable(){
     });
   });
   tbody.querySelectorAll(".f-group").forEach(inp => {
-    inp.addEventListener("input", () => { byId(inp.dataset.id).group = inp.value; refreshGroupDatalist(); persistState(); });
+    inp.addEventListener("change", () => { byId(inp.dataset.id).group = inp.value; refreshGroupDatalist(); refreshGroupSelects(); persistState(); });
   });
   tbody.querySelectorAll(".f-oname").forEach(inp => {
     inp.addEventListener("input", () => { byId(inp.dataset.id).opponentName = inp.value; persistState(); });
@@ -1221,20 +1242,21 @@ function renderTabTable(){
   const site = SITE_KEYS.includes(tab.site) ? tab.site : "castle";
   const thead = document.getElementById("roster-head");
   thead.innerHTML = `<tr>
-    <th>対象外<br><span style="font-weight:400;font-size:.75em">（このタブだけ）</span></th><th>名前</th><th>設定：${siteLabel(site)}<br>ペットなし</th><th>設定：${siteLabel(site)}<br>ペットあり</th>
-    <th>採用<br>（ペットあり）</th><th>個別入力</th><th>このタブの秒数<br>（${siteLabel(site)}）</th>
+    <th>対象外<br><span style="font-weight:400;font-size:.75em">（このタブだけ）</span></th><th>名前</th><th>向かう先<br><span style="font-weight:400;font-size:.75em">（この行だけ）</span></th><th>設定の秒数<br>ペットなし</th><th>設定の秒数<br>ペットあり</th>
+    <th>採用<br>（ペットあり）</th><th>個別入力</th><th>このタブの秒数<br>（向かう先の秒数）</th>
     <th>遅延秒数<br><span style="font-weight:400;font-size:.75em">（このタブだけ・空欄＝設定の値）</span></th><th>グループ<br><span style="font-weight:400;font-size:.75em">（このタブだけ・空欄＝設定の値）</span></th><th>相手の名前<br><span style="font-weight:400;font-size:.75em">（このタブだけ・空欄＝元の値）</span></th><th>相手の秒数<br><span style="font-weight:400;font-size:.75em">（このタブだけ・空欄＝元の値）</span></th></tr>`;
   const tbody = document.getElementById("roster-body");
   tbody.innerHTML = "";
   const sets = settingsRowsNow();
   const sBy = {}; sets.forEach(s => { sBy[s.id] = s; });
   if(!rosterRows.length){
-    tbody.innerHTML = '<tr><td colspan="11" class="none">設定タブに名前を入れると、ここに全員が並びます</td></tr>';
+    tbody.innerHTML = '<tr><td colspan="12" class="none">設定タブに名前を入れると、ここに全員が並びます</td></tr>';
     return;
   }
   rosterRows.forEach(t => {
     const s = sBy[t.id];
     if(!s) return;
+    const site = siteFor(t, tab); // この行の向かう先
     const used = tabUsed(s, t, site);
     const petShown = hasPetFor(s, site) && petEff(s, site) != null ? String(Math.round(petEff(s, site))) : "—";
     const tr = document.createElement("tr");
@@ -1242,6 +1264,7 @@ function renderTabTable(){
     tr.innerHTML = `
       <td class="pet-use"><input type="checkbox" data-id="${t.id}" class="f-off" ${t.off ? "checked" : ""} title="このタブでは対象者から外します（設定タブの名簿には残ります）"></td>
       <td class="roster-name">${escapeAttr(s.name)}</td>
+      <td><select data-id="${t.id}" class="f-site${t.siteOv ? " overridden" : ""}" title="この人の向かう先。タブの向かう先（${siteLabel(siteFor(null, tab))}）と違う所へ行く人だけ変えます">${SITES.map(x => `<option value="${x.k}"${x.k === site ? " selected" : ""}>${x.label}</option>`).join("")}</select></td>
       <td>${s.plain[site] == null ? "—" : s.plain[site]}</td>
       <td>${petShown}</td>
       <td class="pet-use"><input type="checkbox" data-id="${t.id}" class="f-use" ${t.usePet ? "checked" : ""}></td>
@@ -1253,6 +1276,16 @@ function renderTabTable(){
     tbody.appendChild(tr);
   });
   function byId(id){ return rosterRows.find(r => r.id === id); }
+  tbody.querySelectorAll(".f-site").forEach(sel => {
+    sel.addEventListener("change", () => {
+      const t = byId(sel.dataset.id);
+      t.siteOv = sel.value === siteFor(null, tab) ? null : sel.value; // タブの向かう先と同じなら行の指定は持たない
+      if(t.own) t.ownSec = null; // 個別入力の秒数は、向かう先が変わったら入れ直し
+      persistState();
+      renderRoster();
+      compute();
+    });
+  });
   tbody.querySelectorAll(".f-off").forEach(cb => {
     cb.addEventListener("change", () => { byId(cb.dataset.id).off = cb.checked; cb.closest("tr").classList.toggle("row-off", cb.checked); persistState(); compute(); });
   });
@@ -1276,6 +1309,7 @@ function renderTabTable(){
   tbody.querySelectorAll(".f-own").forEach(cb => {
     cb.addEventListener("change", () => {
       const t = byId(cb.dataset.id), s = sBy[t.id];
+      const site = siteFor(t, tab);
       if(cb.checked){ // ONにした時点の秒数を初期値にする（その後はこのタブの中で自由に直せる）
         const u = s ? tabUsed(s, Object.assign({}, t, { own: false }), site) : null;
         t.ownSec = t.ownSec != null ? t.ownSec : (u ? Math.round(u.sec) : null);
@@ -1298,11 +1332,11 @@ function renderTabTable(){
 function getRoster(){
   const tab = curTab();
   if(!tab || isSettingsTab(tab)) return [];
-  const site = SITE_KEYS.includes(tab.site) ? tab.site : "castle";
   const sBy = {}; settingsRowsNow().forEach(s => { sBy[s.id] = s; });
   return rosterRows.map(t => {
     const s = sBy[t.id];
     if(!s || t.off) return null; // このタブで対象外にした人は計算に入れない
+    const site = siteFor(t, tab); // この行の向かう先
     const name = s.name.trim();
     const u = name ? tabUsed(s, t, site) : null;
     if(!u) return null;

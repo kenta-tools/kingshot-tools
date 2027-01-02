@@ -247,7 +247,8 @@ function kvkTabRows_(rows) {
     var os = numOrNull_(r.own === true ? r.ownSec : null);
     var ao = numOrNull_(r.adjOv);
     var go = (r.groupOv === null || r.groupOv === undefined) ? '' : clip_(String(r.groupOv).trim(), 40);
-    return { id: clip_(r.id, 24), adjOv: ao === null ? null : Math.max(0, ao), groupOv: go === '' ? null : go, off: r.off === true, oNameOv: (r.oNameOv === null || r.oNameOv === undefined) ? null : clip_(String(r.oNameOv).trim(), 60), oSecOv: r.oSecOv === '' ? '' : numOrNull_(r.oSecOv), usePet: r.usePet !== false, own: r.own === true, ownSec: os === null ? (r.own === true && numOrNull_(r.ownSec) !== null ? Math.round(numOrNull_(r.ownSec)) : null) : Math.round(os) };
+    var so = ['castle', 'north', 'east', 'south', 'west'].indexOf(r.siteOv) >= 0 ? r.siteOv : null; // この行だけの向かう先
+    return { id: clip_(r.id, 24), siteOv: so, adjOv: ao === null ? null : Math.max(0, ao), groupOv: go === '' ? null : go, off: r.off === true, oNameOv: (r.oNameOv === null || r.oNameOv === undefined) ? null : clip_(String(r.oNameOv).trim(), 60), oSecOv: r.oSecOv === '' ? '' : numOrNull_(r.oSecOv), usePet: r.usePet !== false, own: r.own === true, ownSec: os === null ? (r.own === true && numOrNull_(r.ownSec) !== null ? Math.round(numOrNull_(r.ownSec)) : null) : Math.round(os) };
   }).filter(function(r) { return r.id; });
 }
 
