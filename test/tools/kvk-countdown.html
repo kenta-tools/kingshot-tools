@@ -314,7 +314,7 @@
 
 <div class="panel" id="oppPanel" style="display:none;">
   <h2>相手の設定（各タブの初期値）</h2>
-  <p class="save-note">ここに入れた「相手の秒数」「相手のペット時刻」が、各タブの初期値になります（各タブでも、その人だけ書き換えられます）。</p>
+  <p class="save-note">グループが自分の名前の人だけ入れられます（それ以外の人はグレーで入力できません）。ここに入れた「相手の秒数」「相手のペット時刻」が、各タブの初期値になります（各タブでも、その人だけ書き換えられます）。</p>
   <div class="table-scroll" style="max-height:none;">
   <table id="opp-table" style="min-width:0; width:auto;">
     <thead><tr><th>名前</th><th>相手の秒数</th><th>相手の<br>ペット時刻</th></tr></thead>
@@ -1242,7 +1242,8 @@ function renderOppPanel(){
   if(!settings) return;
   const tb = document.getElementById("opp-body");
   const rows = rosterRows.filter(r => (r.name || "").trim());
-  tb.innerHTML = rows.length ? rows.map(r => `<tr><td class="roster-name">${escapeAttr(r.name)}</td><td><input type="number" step="1" data-id="${r.id}" class="f-osec2" value="${r.opponentSec === "" || r.opponentSec == null ? "" : r.opponentSec}"></td><td><input type="text" data-id="${r.id}" class="f-optime2" value="${escapeAttr(r.oPetTime || "")}" placeholder="例 12:30"></td></tr>`).join("") : '<tr><td colspan="3" class="none">上の設定に名前を入れると、ここに並びます</td></tr>';
+  const lockOf = r => ((r.group || "").trim() === (r.name || "").trim() ? "" : " disabled");
+  tb.innerHTML = rows.length ? rows.map(r => `<tr><td class="roster-name">${escapeAttr(r.name)}</td><td><input type="number" step="1" data-id="${r.id}"${lockOf(r)} class="f-osec2" value="${r.opponentSec === "" || r.opponentSec == null ? "" : r.opponentSec}"></td><td><input type="text" data-id="${r.id}"${lockOf(r)} class="f-optime2" value="${escapeAttr(r.oPetTime || "")}" placeholder="例 12:30"></td></tr>`).join("") : '<tr><td colspan="3" class="none">上の設定に名前を入れると、ここに並びます</td></tr>';
   const byId = id => rosterRows.find(r => r.id === id);
   tb.querySelectorAll(".f-osec2").forEach(inp => inp.addEventListener("input", () => { byId(inp.dataset.id).opponentSec = inp.value === "" ? "" : (parseFloat(inp.value) || 0); persistState(); }));
   tb.querySelectorAll(".f-optime2").forEach(inp => inp.addEventListener("input", () => { byId(inp.dataset.id).oPetTime = inp.value; persistState(); }));
@@ -1359,7 +1360,7 @@ function renderSettingsTable(){
     });
   });
   tbody.querySelectorAll(".f-group").forEach(inp => {
-    inp.addEventListener("change", () => { byId(inp.dataset.id).group = inp.value; refreshGroupDatalist(); refreshGroupSelects(); persistState(); });
+    inp.addEventListener("change", () => { byId(inp.dataset.id).group = inp.value; refreshGroupDatalist(); refreshGroupSelects(); renderOppPanel(); persistState(); });
   });
   tbody.querySelectorAll(".f-oname").forEach(inp => {
     inp.addEventListener("input", () => { byId(inp.dataset.id).opponentName = inp.value; persistState(); });
@@ -1401,6 +1402,7 @@ function renderTabTable(){
     if(!s) return;
     const site = siteFor(t, tab); // この行の向かう先
     const used = tabUsed(s, t, site);
+    const lock = isGroupLeader(s, t) ? "" : " disabled"; // グループが自分の名前の人だけ、相手を入れられる
     const tr = document.createElement("tr");
     if(t.off) tr.classList.add("row-off");
     tr.innerHTML = `
@@ -1416,9 +1418,9 @@ function renderTabTable(){
       <td><input type="number" step="1" data-id="${t.id}" class="f-own-sec${t.own ? " overridden" : ""}" value="${t.own && t.ownSec != null ? t.ownSec : ""}" placeholder="" title="この人だけ、入れた秒数を使います（空欄ならペット有無どおり）"></td>
       <td class="tg f-actual" data-id="${t.id}">${used ? Math.max(0, Math.round(used.sec - adjFor(s, t))) : "—"}</td>
       <td><input type="number" step="1" min="0" data-id="${t.id}" class="f-adjov${t.adjOv != null ? " overridden" : ""}" value="${adjFor(s, t)}" placeholder="${defaultAdj(s, t)}" title="このタブの遅延秒数。名前とグループが同じ人は初期値1。変えると黄色になり、空欄にすると初期値（${defaultAdj(s, t)}）に戻ります"></td>
-      <td><input type="text" data-id="${t.id}" class="f-onameov${t.oNameOv != null ? " overridden" : ""}" list="opponentNameList" value="${t.oNameOv ? escapeAttr(t.oNameOv) : ""}" placeholder="${t.oNameOv === "" ? "（空欄にしています）" : escapeAttr(tabOpponentName(s))}" title="このタブだけの相手の名前。空欄にすると、突合せ／設定タブの値に戻ります"></td>
-      <td><input type="number" step="1" data-id="${t.id}" class="f-osecov${t.oSecOv != null ? " overridden" : ""}" value="${t.oSecOv !== null && t.oSecOv !== undefined && t.oSecOv !== "" ? t.oSecOv : (t.oSecOv === "" || s.opponentSec === "" || s.opponentSec == null ? "" : s.opponentSec)}" placeholder="${t.oSecOv === "" ? "（空欄）" : (s.opponentSec === "" ? "" : s.opponentSec)}" title="相手の秒数。初期値は設定タブの「相手の設定」の値。書き換えるとこのタブだけ変わり（黄色）、空欄にすると初期値に戻ります"> ${t.oNameOv === "" ? `<button type="button" class="btn secondary small f-oreset" data-id="${t.id}" title="元の相手に戻す">戻す</button>` : ""}</td>
-      <td><input type="text" data-id="${t.id}" class="f-optimeov${t.oPetTime != null ? " overridden" : ""}" value="${escapeAttr(t.oPetTime != null ? t.oPetTime : (s.oPetTime || ""))}" placeholder="例 12:30" title="相手がペットを使った時刻のメモ（このタブだけ）"></td>`;
+      <td><input type="text" data-id="${t.id}"${lock} class="f-onameov${t.oNameOv != null ? " overridden" : ""}" list="opponentNameList" value="${t.oNameOv ? escapeAttr(t.oNameOv) : ""}" placeholder="${t.oNameOv === "" ? "（空欄にしています）" : escapeAttr(tabOpponentName(s))}" title="このタブだけの相手の名前。空欄にすると、突合せ／設定タブの値に戻ります"></td>
+      <td><input type="number" step="1" data-id="${t.id}"${lock} class="f-osecov${t.oSecOv != null ? " overridden" : ""}" value="${t.oSecOv !== null && t.oSecOv !== undefined && t.oSecOv !== "" ? t.oSecOv : (t.oSecOv === "" || s.opponentSec === "" || s.opponentSec == null ? "" : s.opponentSec)}" placeholder="${t.oSecOv === "" ? "（空欄）" : (s.opponentSec === "" ? "" : s.opponentSec)}" title="相手の秒数。初期値は設定タブの「相手の設定」の値。書き換えるとこのタブだけ変わり（黄色）、空欄にすると初期値に戻ります"> ${t.oNameOv === "" ? `<button type="button" class="btn secondary small f-oreset" data-id="${t.id}" title="元の相手に戻す">戻す</button>` : ""}</td>
+      <td><input type="text" data-id="${t.id}"${lock} class="f-optimeov${t.oPetTime != null ? " overridden" : ""}" value="${escapeAttr(t.oPetTime != null ? t.oPetTime : (s.oPetTime || ""))}" placeholder="例 12:30" title="相手がペットを使った時刻のメモ（このタブだけ）"></td>`;
     tbody.appendChild(tr);
   });
   function byId(id){ return rosterRows.find(r => r.id === id); }
@@ -1427,6 +1429,12 @@ function renderTabTable(){
   function refreshAdj(id){
     const t = byId(id), s = sBy[t.id]; if(!t || !s || t.adjOv != null) return;
     const el = tbody.querySelector(`.f-adjov[data-id="${id}"]`); if(el){ el.value = defaultAdj(s, t); el.placeholder = defaultAdj(s, t); }
+  }
+  // グループを変えたら、相手の欄（名前・秒数・ペット時刻）を入れられるかも合わせる
+  function refreshOppLock(id){
+    const t = byId(id), s = sBy[t.id]; if(!t || !s) return;
+    const off = !isGroupLeader(s, t);
+    [".f-onameov", ".f-osecov", ".f-optimeov"].forEach(c => { const el = tbody.querySelector(c + `[data-id="${id}"]`); if(el) el.disabled = off; });
   }
   function refreshUsed(id){
     const t = byId(id), s = sBy[t.id]; if(!t || !s) return;
@@ -1461,7 +1469,7 @@ function renderTabTable(){
     inp.addEventListener("input", () => { const v = numOrNull(inp.value); byId(inp.dataset.id).oSecOv = v; inp.classList.toggle("overridden", v !== null); persistState(); compute(); });
   });
   tbody.querySelectorAll(".f-grpov").forEach(inp => {
-    inp.addEventListener("input", () => { const g = inp.value.trim(); byId(inp.dataset.id).groupOv = g === "" ? null : g; inp.classList.toggle("overridden", g !== ""); persistState(); refreshAdj(inp.dataset.id); refreshUsed(inp.dataset.id); compute(); });
+    inp.addEventListener("input", () => { const g = inp.value.trim(); byId(inp.dataset.id).groupOv = g === "" ? null : g; inp.classList.toggle("overridden", g !== ""); persistState(); refreshAdj(inp.dataset.id); refreshUsed(inp.dataset.id); refreshOppLock(inp.dataset.id); compute(); });
   });
   tbody.querySelectorAll(".f-use").forEach(cb => {
     cb.addEventListener("change", () => { byId(cb.dataset.id).usePet = cb.checked; persistState(); renderRoster(); });
@@ -1498,8 +1506,9 @@ function getRoster(){
       march: Math.round(u.sec), // チャット用テキストに出す行軍秒数（遅延は含めない）
       hasPet: u.hasPet,
       group: groupFor(s, t),
-      opponentName: tabOpponentName(s, t),
-      opponentSec: tabOpponentSec(s, t),
+      site,
+      opponentName: isGroupLeader(s, t) ? tabOpponentName(s, t) : "",
+      opponentSec: isGroupLeader(s, t) ? tabOpponentSec(s, t) : "",
     };
   }).filter(Boolean);
 }
@@ -1523,6 +1532,16 @@ function displayName(p){
   return `${p.name}（vs ${p.opponentName || "?"}${sec ? " " + sec : ""}）`;
 }
 
+// グループのチャット用：名前（〇秒、ペットあり/なし）。相手は付けない（相手はグループ先頭の「vs 〇〇」に出す）
+function chatNamePlain(p){ return `${p.name}（${p.march}秒、${p.hasPet ? "ペットあり" : "ペットなし"}）`; }
+// グループのチャット用テキスト全体：ーー／行先（グループ名）／vs 相手（リーダーの相手の名前。空欄なら行ごと省く）／各秒数／ーー
+function groupChatText(g, lines, roster){
+  const leader = roster.find(p => p.group === g && p.name === g);
+  const opp = leader && (leader.opponentName || "").trim();
+  const any = leader || roster.find(p => p.group === g);
+  const head = any && any.site ? siteLabel(any.site) + "（" + g + "）" : g; // 例：王城（城焼担当）
+  return "ーー\n" + head + "\n" + (opp ? "vs " + opp + "\n" : "") + lines.join("\n") + "\nーー";
+}
 // チャット用テキストの名前表記：名前（〇秒、ペットあり/なし）［＋相手の情報］
 function chatName(p){
   let s = `${p.name}（${p.march}秒、${p.hasPet ? "ペットあり" : "ペットなし"}）`;
@@ -1613,7 +1632,7 @@ function compute(){
     for(let a = gMax; a >= gMin; a--){
       if(gMax - a > maxSec) break;
       const ppl = members.filter(p => p.actual === a);
-      if(ppl.length) chatLines[g].push(`${a - gMin}秒：${ppl.map(chatName).join("、")}`);
+      if(ppl.length) chatLines[g].push(`${a - gMin}秒：${ppl.map(chatNamePlain).join("、")}`);
     }
   }
 
@@ -1629,7 +1648,7 @@ function compute(){
     copyBtn.textContent = "コピー";
     const ta = document.createElement("textarea");
     const body = chatLines[key].length
-      ? "ーー\n" + chatLines[key].join("\n") + "\nーー"
+      ? (key === "全体" ? "ーー\n" + chatLines[key].join("\n") + "\nーー" : groupChatText(key, chatLines[key], roster))
       : "（到着者なし）";
     ta.value = body;
     copyBtn.onclick = () => copyText(ta, copyBtn);
@@ -1639,7 +1658,7 @@ function compute(){
     chatBox.appendChild(ta);
   }
   lastChatItems = chatKeys.filter(k => !chatSkip.has(k) && chatLines[k].length)
-    .map(k => ({ key: k, text: "ーー\n" + chatLines[k].join("\n") + "\nーー" }));
+    .map(k => ({ key: k, text: k === "全体" ? "ーー\n" + chatLines[k].join("\n") + "\nーー" : groupChatText(k, chatLines[k], roster) }));
   renderHistSave();
 }
 
