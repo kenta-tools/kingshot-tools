@@ -49,6 +49,7 @@
   .cfg-row label{ font-size:0.85rem; display:flex; align-items:center; gap:6px; }
   .cfg-row input[type=number]{ width:80px; }
   .cfg-row select{ width:auto; min-width:180px; }
+  .cfg-row select#timeFrom, .cfg-row select#timeTo{ min-width:0; width:6em; }
   /* 自分用のタブ（周期ウェーブタイマーと同じ見た目） */
   .tab-bar{ display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin-bottom:10px; }
   .tab-item{ display:flex; align-items:center; gap:6px; background:#fff; border:1px solid #ddd; border-radius:999px 999px 0 0; padding:7px 10px 7px 14px; font-size:13px; cursor:pointer; border-bottom:3px solid transparent; }
@@ -84,7 +85,18 @@
   #roster-table.settings-table th, #roster-table.settings-table td{ padding:3px 2px; }
   #roster-table.settings-table input[type=number]{ min-width:0; padding:2px 1px; text-align:center; -moz-appearance:textfield; }
   #roster-table.settings-table input[type=number]::-webkit-inner-spin-button, #roster-table.settings-table input[type=number]::-webkit-outer-spin-button{ -webkit-appearance:none; margin:0; }
-  #roster-table.settings-table .march-pet-cell{ white-space:normal; }
+  #roster-table.settings-table .march-pet-cell{ white-space:nowrap; }
+  #roster-table.settings-table input[type=number]{ width:3.4em; max-width:100%; }
+  #roster-table.settings-table td.march-pet-cell input[type=number]{ width:3.4em; }
+  #roster-table:not(.settings-table) td.roster-name{ min-width:8em; }
+  #roster-table:not(.settings-table) thead th{ white-space:nowrap; }
+  #roster-table:not(.settings-table) thead tr.hdr2 th{ font-size:.75rem; }
+  #roster-table:not(.settings-table) .f-adjov, #roster-table:not(.settings-table) .f-osecov{ min-width:0; width:3.2em; }
+  #roster-table:not(.settings-table) .f-optimeov{ min-width:0; width:4.8em; }
+  #roster-table:not(.settings-table) .f-onameov, #roster-table:not(.settings-table) .f-grpov{ min-width:0; width:5.2em; }
+  #roster-table:not(.settings-table) th, #roster-table:not(.settings-table) td{ padding:4px 3px; }
+  #roster-table:not(.settings-table) input.f-own-sec{ width:3.2em; }
+  #roster-table:not(.settings-table) td.tg{ white-space:nowrap; font-weight:bold; }
   #roster-table.settings-table .pet-reset{ padding:0; }
   #roster-table.settings-table tr.hdr2 th{ font-size:.7rem; white-space:nowrap; letter-spacing:-.5px; }
   #roster-table.settings-table .btn.small{ padding:2px 4px; white-space:nowrap; }
@@ -263,6 +275,10 @@
 <div class="panel">
   <h2 id="rosterTitle">名簿</h2>
   <p class="save-note" id="rosterHelp"></p>
+  <div class="cfg-row" id="timeRow" style="display:none;">
+    <label><b>このタブの時間:</b> <select id="timeFrom" class="ve-exempt"></select> 〜 <select id="timeTo" class="ve-exempt"></select></label>
+    <span class="save-note" id="timeNote">30分単位で選べます（任意）</span>
+  </div>
   <div class="cfg-row" id="siteRow" style="display:none;">
     <label><b>このタブの向かう先（全員の初期値）:</b> <select id="siteSelect" class="ve-exempt"></select></label>
     <span class="save-note">設定タブの「向かう先の到着秒数」で計算します。表の「向かう先」列で、人ごとに変えられます</span>
@@ -501,7 +517,7 @@ function newTabRow(data){
   const ao = numOrNull(d.adjOv); // このタブだけの遅延秒数（null＝設定タブの値を使う）
   const go = d.groupOv != null && String(d.groupOv).trim() !== '' ? String(d.groupOv).trim() : null; // このタブだけのグループ（null＝設定タブの値）
   const so = SITE_KEYS.includes(d.siteOv) ? d.siteOv : null; // この行だけの向かう先（null＝タブの向かう先）
-  return { id: d.id, siteOv: so, usePet: d.usePet !== false, own: !!d.own, ownSec: os === null ? null : Math.round(os), adjOv: ao === null ? null : Math.max(0, ao), groupOv: go, off: !!d.off, oNameOv: d.oNameOv === "" ? "" : (d.oNameOv != null && String(d.oNameOv).trim() !== '' ? String(d.oNameOv).trim() : null), oSecOv: d.oSecOv === "" ? "" : numOrNull(d.oSecOv) }; // oNameOv/oSecOv：null＝元の値、""＝このタブでは空欄にする
+  return { id: d.id, siteOv: so, usePet: d.usePet !== false, own: !!d.own, ownSec: os === null ? null : Math.round(os), adjOv: ao === null ? null : Math.max(0, ao), groupOv: go, oPetTime: d.oPetTime != null ? String(d.oPetTime).slice(0, 30) : null, off: !!d.off, oNameOv: d.oNameOv === "" ? "" : (d.oNameOv != null && String(d.oNameOv).trim() !== '' ? String(d.oNameOv).trim() : null), oSecOv: d.oSecOv === "" ? "" : numOrNull(d.oSecOv) }; // oNameOv/oSecOv：null＝元の値、""＝このタブでは空欄にする
 }
 // このタブで使う遅延秒数・グループ（タブごとの上書きがあればそれ、無ければ設定タブの値）
 // この行の向かう先（行ごとの指定があればそれ、無ければタブの向かう先）
@@ -509,20 +525,20 @@ function siteFor(t, tab){ return t && t.siteOv ? t.siteOv : (tab && SITE_KEYS.in
 function adjFor(s, t){ return t && t.adjOv != null ? t.adjOv : (s.adj || 0); }
 function groupFor(s, t){ return t && t.groupOv != null ? t.groupOv : (s.group || ''); }
 // 設定の行 s の、拠点 site の「ペットあり」秒数：手入力の上書きがあればそれ、無ければペットLvから計算
-function petAuto(s, site){ const p = s.plain[site]; return p == null ? null : marchWithPet(p, s.petLevel); }
-function petEff(s, site){ return s.petOv[site] != null ? s.petOv[site] : petAuto(s, site); }
-function hasPetFor(s, site){ return s.petOv[site] != null || s.petLevel > 0; }
+// 2027-01-02〜：ペットLvからの自動計算は一旦やめ、ペットありは手入力の値だけを使う（marchWithPetは残してある）
+function petAuto(s, site){ return null; }
+function petEff(s, site){ return s.petOv[site] != null ? s.petOv[site] : null; }
+function hasPetFor(s, site){ return s.petOv[site] != null; }
 // タブの行 t（設定の行 s）が、拠点 site で使う秒数。未入力なら null
 function tabUsed(s, t, site){
   if(t.own) return t.ownSec == null ? null : { sec: t.ownSec, hasPet: !!t.usePet };
-  if(t.usePet){ const v = petEff(s, site); return v == null ? null : { sec: v, hasPet: hasPetFor(s, site) }; }
+  if(t.usePet){ const v = petEff(s, site); if(v != null) return { sec: v, hasPet: true }; } // ペットありが空欄のときは、ペットなしの秒数を使う
   const v = s.plain[site];
   return v == null ? null : { sec: v, hasPet: false };
 }
 function formatPetCell(s, site){
   if(s.petOv[site] != null) return String(s.petOv[site]);
-  if(!s.petLevel || s.plain[site] == null) return "";
-  return String(Math.round(petAuto(s, site)));
+  return "";
 }
 
 const SAMPLE = [
@@ -628,7 +644,7 @@ function sharedAddTab(copy){
   if(copy && isSettingsTab(cur)) return;
   const title = copy && cur ? cur.title + "のコピー" : "名簿" + sharedTabs.length;
   const site = cur && !isSettingsTab(cur) ? cur.site : "castle";
-  sharedOp({ op: "add", title: title, kind: "tab", site: site, rows: copy ? rosterRows : [], matchupId: copy && cur ? cur.matchupId : "" }).then(res => {
+  sharedOp({ op: "add", title: title, kind: "tab", site: site, timeFrom: copy && cur ? cur.timeFrom || "" : "", timeTo: copy && cur ? cur.timeTo || "" : "", rows: copy ? rosterRows : [], matchupId: copy && cur ? cur.matchupId : "" }).then(res => {
     if(!res) return;
     sharedCurrentTabId = res.tabId;
     loadSharedIntoState();
@@ -661,6 +677,13 @@ function sharedSetMatchup(tabId, matchupId){
     if(res) sharedNoteSet("このタブの突合せの組み合わせを変えました（全員に共有されます）");
   });
 }
+function sharedSetTime(tabId, from, to){
+  sharedOp({ op: "setTime", tabId: tabId, timeFrom: from, timeTo: to }).then(res => {
+    renderTimeSelect();
+    renderTabBar();
+    if(res) sharedNoteSet("このタブの時間を変えました（全員に共有されます）");
+  });
+}
 function sharedSetSite(tabId, site){
   sharedOp({ op: "setSite", tabId: tabId, site: site }).then(res => {
     renderSiteSelect();
@@ -672,7 +695,7 @@ function sharedSetSite(tabId, site){
 // --- 自分用（このブラウザだけ）の保存・読込。1つの入れ物にタブごとの行まで入れる ---
 function normTab(t){
   return { id: t.id, title: t.title || "名簿", kind: t.kind === "settings" ? "settings" : "tab", site: SITE_KEYS.includes(t.site) ? t.site : (t.kind === "settings" ? "" : "castle"),
-    matchupId: t.matchupId || "", rows: Array.isArray(t.rows) ? t.rows : [] };
+    matchupId: t.matchupId || "", timeFrom: t.timeFrom || "", timeTo: t.timeTo || "", rows: Array.isArray(t.rows) ? t.rows : [] };
 }
 function defaultPersonalTabs(){
   return [
@@ -693,7 +716,7 @@ function loadTabs(){
   currentTabId = SETTINGS_ID;
 }
 function savePersonalState(){
-  try { localStorage.setItem(PERSONAL_KEY, JSON.stringify({ tabs: tabs.map(t => ({ id: t.id, title: t.title, kind: t.kind, site: t.site, matchupId: t.matchupId, rows: t.rows })), current: currentTabId })); } catch(e){}
+  try { localStorage.setItem(PERSONAL_KEY, JSON.stringify({ tabs: tabs.map(t => ({ id: t.id, title: t.title, kind: t.kind, site: t.site, matchupId: t.matchupId, timeFrom: t.timeFrom || "", timeTo: t.timeTo || "", rows: t.rows })), current: currentTabId })); } catch(e){}
 }
 function saveTabs(){ savePersonalState(); }
 
@@ -829,7 +852,7 @@ function addTab(copy){
   const id = "t" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
   const title = copy && cur ? cur.title + "のコピー" : "名簿" + tabs.length;
   const site = cur && !isSettingsTab(cur) ? cur.site : "castle";
-  tabs.push({ id, title, kind: "tab", site, matchupId: copy && cur ? cur.matchupId : "", rows: copy ? JSON.parse(rowsSig(rosterRows)) : [] });
+  tabs.push({ id, title, kind: "tab", site, timeFrom: copy && cur ? cur.timeFrom || "" : "", timeTo: copy && cur ? cur.timeTo || "" : "", matchupId: copy && cur ? cur.matchupId : "", rows: copy ? JSON.parse(rowsSig(rosterRows)) : [] });
   saveTabs();
   switchToTab(id);
 }
@@ -880,13 +903,15 @@ function afterTabLoad(){
   const settings = isSettingsTab(curTab());
   ["importRow", "addRowRow"].forEach(id => { const el = document.getElementById(id); if(el) el.style.display = settings ? "" : "none"; });
   document.getElementById("siteRow").style.display = settings ? "none" : "flex";
+  document.getElementById("timeRow").style.display = settings ? "none" : "flex";
   document.getElementById("fillRow").style.display = "none"; // 設定タブに「相手の名前」欄が無くなったため、自動入力は使わない（相手はタブ側の突合せから出ます）
   document.getElementById("rosterTitle").textContent = settings ? "設定（全員の名前・グループ・各拠点の到着秒数）" : "名簿（" + (curTab() ? curTab().title : "") + "）";
   document.getElementById("rosterHelp").innerHTML = settings
-    ? "ここで入れた「到着秒数（ペットなし）」が元です。「ペットあり」はペットLv（未設定はLv8）から自動で入ります（Lv8は÷1.2で切り捨て）。<b>グループ</b>は、設定タブの名前から選びます。<b>ペットありを直接書き換えると黄色になり</b>、その拠点だけ入れた値を使います（↺か、欄を空にして確定すると自動に戻ります）。名簿1・名簿2…のタブは、ここの全員を参照して計算します。"
-    : "全員は「設定」タブから自動で並びます（名前・遅延・グループ・相手は設定タブの値）。<b>採用</b>：ペットありの秒数を使う。<b>向かう先</b>：人ごとに王城／砲台を選べます（初期値は上の「このタブの向かう先」）。<b>個別入力</b>：ONにした人だけ、このタブの中で秒数を直接直せます（設定タブの値は変わりません）。";
+    ? "ここで入れた「到着秒数（ペットなし）」が元です。「ペットあり」は手入力です（ペットLvからの自動計算は一旦止めています。入れた値の横の↺で、空に戻せます）。<b>グループ</b>は、設定タブの名前から選びます。名簿1・名簿2…のタブは、ここの全員を参照して計算します。"
+    : "全員は「設定」タブから自動で並びます（名前・遅延・グループ・相手は設定タブの値）。<b>ペット有無</b>：ONならペットありの秒数を使います（ペットありが空欄のときはペットなし）。<b>行先</b>：人ごとに王城／砲台を選べます（初期値は上の「このタブの向かう先」）。<b>個別入力</b>：ONにした人だけ、「手動入力」の秒数を使います（設定タブの値は変わりません）。<b>対象秒数</b>は使う秒数、<b>実際に使う秒数</b>は遅延を引いた後の秒数です。";
   renderTabBar();
   renderSiteSelect();
+  renderTimeSelect();
   renderMatchupSelect();
   renderRoster();
   compute();
@@ -900,6 +925,7 @@ function loadSharedIntoState(){
     sharedDirty = false;
     sharedSnapshot = null;
     document.getElementById("siteRow").style.display = "none";
+    document.getElementById("timeRow").style.display = "none";
     renderTabBar();
     renderMatchupSelect();
     renderRoster();
@@ -1011,6 +1037,37 @@ document.getElementById("siteSelect").addEventListener("change", function(){
   renderRoster();
   compute();
 });
+
+// --- タブの時間（〇時〜〇時。30分単位・任意） ---
+function timeOptions(withEnd24){
+  let h = '<option value="">--:--</option>';
+  for(let m = 0; m <= (withEnd24 ? 1440 : 1410); m += 30){ const v = Math.floor(m / 60) + ":" + (m % 60 === 0 ? "00" : "30"); h += '<option value="' + v + '">' + v + '</option>'; }
+  return h;
+}
+function timeMin(v){ if(!v) return null; const p = v.split(":"); return parseInt(p[0], 10) * 60 + parseInt(p[1], 10); }
+function renderTimeSelect(){
+  const a = document.getElementById("timeFrom"), b = document.getElementById("timeTo"), t = curTab();
+  if(!a || !b || !t || isSettingsTab(t)) return;
+  a.innerHTML = timeOptions(false); b.innerHTML = timeOptions(true);
+  a.value = t.timeFrom || ""; b.value = t.timeTo || "";
+  a.disabled = b.disabled = !canEditTabs(); // 共有では管理者ログイン中だけ（全員に共有される）
+  const bad = timeMin(t.timeFrom) !== null && timeMin(t.timeTo) !== null && timeMin(t.timeTo) <= timeMin(t.timeFrom);
+  const note = document.getElementById("timeNote");
+  note.textContent = bad ? "終了が開始より前（同じ）になっています" : "30分単位で選べます（任意）";
+  note.style.color = bad ? "#c0392b" : "";
+}
+function onTimeChange(){
+  const t = curTab();
+  if(!t || isSettingsTab(t)) return;
+  const from = document.getElementById("timeFrom").value, to = document.getElementById("timeTo").value;
+  if(mode === "shared"){ sharedSetTime(t.id, from, to); return; }
+  t.timeFrom = from; t.timeTo = to;
+  persistState();
+  renderTimeSelect();
+  renderTabBar();
+}
+document.getElementById("timeFrom").addEventListener("change", onTimeChange);
+document.getElementById("timeTo").addEventListener("change", onTimeChange);
 
 // --- KvK相手突合せで保存済みの組み合わせ（名前付きで1イベントに複数）。昔の形（id・nameなし）は「標準」として扱う ---
 function eventMatchups(){
@@ -1146,7 +1203,7 @@ function refreshGroupDatalist(){
 
 function petCellHtml(row, site){
   const ov = row.petOv[site] != null;
-  return `<input type="number" step="1" class="f-pet-site${ov ? " overridden" : ""}" data-id="${row.id}" data-site="${site}" value="${formatPetCell(row, site)}" title="${ov ? "手入力の値を使っています（↺で自動に戻す）" : "ペットLvからの自動計算です。数字を入れると、この拠点だけその値で計算します"}">${ov ? `<button type="button" class="pet-reset" data-id="${row.id}" data-site="${site}" title="自動に戻す">↺</button>` : ""}`;
+  return `<input type="number" step="1" class="f-pet-site" data-id="${row.id}" data-site="${site}" value="${formatPetCell(row, site)}" title="ペットありの秒数（手入力）">${ov ? `<button type="button" class="pet-reset" data-id="${row.id}" data-site="${site}" title="入れた値を消して空に戻す">↺</button>` : ""}`;
 }
 
 // 設定タブの2段ヘッダ：2段目を固定する位置（1段目の高さ）。画面幅が変わって折り返しが変わったときも合わせる
@@ -1170,7 +1227,7 @@ function renderRoster(){
 function renderSettingsTable(){
   const thead = document.getElementById("roster-head");
   // 列の幅：名前とグループは同じ幅、秒数の列は狭く（横スクロールなしで画面に収める）
-  const colw = [12, 12].concat(SITES.flatMap(() => [5.3, 5.3]), [6.5, 6.5, 8.5]);
+  const colw = [14, 14].concat(SITES.flatMap(() => [5.3, 5.3]), [9, 8.5]);
   const rt = document.getElementById("roster-table");
   rt.querySelectorAll("colgroup").forEach(c => c.remove());
   rt.insertAdjacentHTML("afterbegin", "<colgroup>" + colw.map(w => `<col style="width:${w}%">`).join("") + "</colgroup>");
@@ -1178,8 +1235,7 @@ function renderSettingsTable(){
     <tr>
       <th rowspan="2">名前</th><th rowspan="2">グループ</th>
       ${SITES.map(s => `<th colspan="2">${s.label}<br>到着秒数</th>`).join("")}
-      <th rowspan="2">ペットを使った時刻<br><span style="font-weight:400;font-size:.75em">（メモ）</span></th>
-      <th rowspan="2">相手がペットを使った時刻<br><span style="font-weight:400;font-size:.75em">（メモ）</span></th><th rowspan="2"></th>
+      <th rowspan="2">ペットを使った時刻</th><th rowspan="2"></th>
     </tr>
     <tr class="hdr2">${SITES.map(() => "<th>ペットなし</th><th>ペットあり</th>").join("")}</tr>`;
   const h1 = thead.querySelector("tr");
@@ -1193,7 +1249,6 @@ function renderSettingsTable(){
       <td><select data-id="${row.id}" class="f-group">${groupOptionsHtml(row.group, row.id)}</select></td>
       ${SITES.map(s => `<td><input type="number" data-id="${row.id}" data-site="${s.k}" class="f-plain" value="${row.plain[s.k] == null ? "" : row.plain[s.k]}"></td><td class="march-pet-cell">${petCellHtml(row, s.k)}</td>`).join("")}
       <td><input type="text" data-id="${row.id}" class="f-ptime" value="${escapeAttr(row.petTime)}" placeholder="例 12:30"></td>
-      <td><input type="text" data-id="${row.id}" class="f-optime" value="${escapeAttr(row.oPetTime)}" placeholder="例 12:30"></td>
       <td class="mv-cell">${moveBtns(row.id)}<button type="button" class="btn secondary small" onclick="removeRow('${row.id}')">削除</button></td>
     `;
     tbody.appendChild(tr);
@@ -1293,16 +1348,16 @@ function renderTabTable(){
   const site = SITE_KEYS.includes(tab.site) ? tab.site : "castle";
   const thead = document.getElementById("roster-head");
   thead.innerHTML = `<tr>
-    <th rowspan="2">順</th><th rowspan="2" class="col-off">対象外</th><th rowspan="2">名前</th><th rowspan="2">グループ<br><span style="font-weight:400;font-size:.75em">（このタブだけ・空欄＝設定の値）</span></th><th rowspan="2" class="col-site">行先</th><th colspan="2">設定の秒数</th>
-    <th rowspan="2">ペット有無</th><th rowspan="2">個別入力</th><th rowspan="2">秒数</th>
-    <th rowspan="2">遅延秒数<br><span style="font-weight:400;font-size:.75em">（このタブだけ・空欄＝設定の値）</span></th><th rowspan="2">相手の名前<br><span style="font-weight:400;font-size:.75em">（このタブだけ・空欄＝元の値）</span></th><th rowspan="2">相手の秒数<br><span style="font-weight:400;font-size:.75em">（このタブだけ・空欄＝元の値）</span></th></tr>
-    <tr class="hdr2"><th>ペットなし</th><th>ペットあり</th></tr>`;
+    <th rowspan="2">順</th><th rowspan="2" class="col-off">対象外</th><th rowspan="2">名前</th><th rowspan="2">ペット有無</th><th rowspan="2">グループ</th><th rowspan="2" class="col-site">行先</th>
+    <th colspan="3">行軍秒数</th><th rowspan="2">個別入力</th><th rowspan="2">対象秒数</th><th rowspan="2">実際に使う秒数</th>
+    <th rowspan="2">遅延秒数</th><th colspan="3">相手</th></tr>
+    <tr class="hdr2"><th>ペットなし</th><th>ペットあり</th><th>手動入力</th><th>名前</th><th>秒数</th><th>ペット時刻</th></tr>`;
   const tbody = document.getElementById("roster-body");
   tbody.innerHTML = "";
   const sets = settingsRowsNow();
   const sBy = {}; sets.forEach(s => { sBy[s.id] = s; });
   if(!rosterRows.length){
-    tbody.innerHTML = '<tr><td colspan="12" class="none">設定タブに名前を入れると、ここに全員が並びます</td></tr>';
+    tbody.innerHTML = '<tr><td colspan="16" class="none">設定タブに名前を入れると、ここに全員が並びます</td></tr>';
     return;
   }
   rosterRows.forEach(t => {
@@ -1310,26 +1365,36 @@ function renderTabTable(){
     if(!s) return;
     const site = siteFor(t, tab); // この行の向かう先
     const used = tabUsed(s, t, site);
-    const petShown = hasPetFor(s, site) && petEff(s, site) != null ? String(Math.round(petEff(s, site))) : "—";
     const tr = document.createElement("tr");
     if(t.off) tr.classList.add("row-off");
     tr.innerHTML = `
       <td class="mv-cell">${moveBtns(t.id)}</td>
       <td class="pet-use"><input type="checkbox" data-id="${t.id}" class="f-off" ${t.off ? "checked" : ""} title="このタブでは対象者から外します（設定タブの名簿には残ります）"></td>
       <td class="roster-name">${escapeAttr(s.name)}</td>
+      <td class="pet-use"><input type="checkbox" data-id="${t.id}" class="f-use" ${t.usePet ? "checked" : ""} title="ONならペットありの秒数を使う（ペットありが空欄のときはペットなし）"></td>
       <td><input type="text" data-id="${t.id}" class="f-grpov${t.groupOv != null ? " overridden" : ""}" list="groupDatalist" value="${t.groupOv != null ? escapeAttr(t.groupOv) : ""}" placeholder="${escapeAttr(s.group || "")}" title="このタブだけのグループ。空欄にすると設定タブの値に戻ります（グループ無しにしたいときは「なし」）"></td>
       <td><select data-id="${t.id}" class="f-site${t.siteOv ? " overridden" : ""}" title="この人の向かう先。タブの向かう先（${siteLabel(siteFor(null, tab))}）と違う所へ行く人だけ変えます">${SITES.map(x => `<option value="${x.k}"${x.k === site ? " selected" : ""}>${x.label}</option>`).join("")}</select></td>
       <td>${s.plain[site] == null ? "—" : s.plain[site]}</td>
-      <td>${petShown}</td>
-      <td class="pet-use"><input type="checkbox" data-id="${t.id}" class="f-use" ${t.usePet ? "checked" : ""}></td>
+      <td>${s.petOv[site] == null ? "—" : s.petOv[site]}</td>
+      <td><input type="number" step="1" data-id="${t.id}" class="f-own-sec${t.own ? " overridden" : ""}" value="${t.own && t.ownSec != null ? t.ownSec : ""}" placeholder=""${t.own ? "" : " disabled"}></td>
       <td class="pet-use"><input type="checkbox" data-id="${t.id}" class="f-own" ${t.own ? "checked" : ""}></td>
-      <td><input type="number" step="1" data-id="${t.id}" class="f-own-sec${t.own ? " overridden" : ""}" value="${used ? Math.round(used.sec) : ""}" placeholder="未入力"${t.own ? "" : " disabled"}></td>
+      <td class="tg f-target" data-id="${t.id}">${used ? Math.round(used.sec) : "—"}</td>
+      <td class="tg f-actual" data-id="${t.id}">${used ? Math.max(0, Math.round(used.sec - adjFor(s, t))) : "—"}</td>
       <td><input type="number" step="1" min="0" data-id="${t.id}" class="f-adjov${t.adjOv != null ? " overridden" : ""}" value="${t.adjOv != null ? t.adjOv : ""}" placeholder="${s.adj || 0}" title="このタブだけの遅延秒数。空欄にすると設定タブの値（${s.adj || 0}）に戻ります"></td>
       <td><input type="text" data-id="${t.id}" class="f-onameov${t.oNameOv != null ? " overridden" : ""}" list="opponentNameList" value="${t.oNameOv ? escapeAttr(t.oNameOv) : ""}" placeholder="${t.oNameOv === "" ? "（空欄にしています）" : escapeAttr(tabOpponentName(s))}" title="このタブだけの相手の名前。空欄にすると、突合せ／設定タブの値に戻ります"></td>
-      <td><input type="number" step="1" data-id="${t.id}" class="f-osecov${t.oSecOv != null ? " overridden" : ""}" value="${t.oSecOv !== null && t.oSecOv !== undefined && t.oSecOv !== "" ? t.oSecOv : ""}" placeholder="${t.oSecOv === "" ? "（空欄）" : (s.opponentSec === "" ? "" : s.opponentSec)}" title="このタブだけの相手の秒数。空欄にすると設定タブの値に戻ります"> ${t.oNameOv === "" ? `<button type="button" class="btn secondary small f-oreset" data-id="${t.id}" title="元の相手に戻す">戻す</button>` : ""}</td>`;
+      <td><input type="number" step="1" data-id="${t.id}" class="f-osecov${t.oSecOv != null ? " overridden" : ""}" value="${t.oSecOv !== null && t.oSecOv !== undefined && t.oSecOv !== "" ? t.oSecOv : ""}" placeholder="${t.oSecOv === "" ? "（空欄）" : (s.opponentSec === "" ? "" : s.opponentSec)}" title="このタブだけの相手の秒数。空欄にすると設定タブの値に戻ります"> ${t.oNameOv === "" ? `<button type="button" class="btn secondary small f-oreset" data-id="${t.id}" title="元の相手に戻す">戻す</button>` : ""}</td>
+      <td><input type="text" data-id="${t.id}" class="f-optimeov${t.oPetTime != null ? " overridden" : ""}" value="${escapeAttr(t.oPetTime != null ? t.oPetTime : (s.oPetTime || ""))}" placeholder="例 12:30" title="相手がペットを使った時刻のメモ（このタブだけ）"></td>`;
     tbody.appendChild(tr);
   });
   function byId(id){ return rosterRows.find(r => r.id === id); }
+  // 対象秒数・実際に使う秒数を、入力に合わせてその場で更新する
+  function refreshUsed(id){
+    const t = byId(id), s = sBy[t.id]; if(!t || !s) return;
+    const u = tabUsed(s, t, siteFor(t, tab));
+    const a = tbody.querySelector(`.f-target[data-id="${id}"]`), b = tbody.querySelector(`.f-actual[data-id="${id}"]`);
+    if(a) a.textContent = u ? Math.round(u.sec) : "—";
+    if(b) b.textContent = u ? Math.max(0, Math.round(u.sec - adjFor(s, t))) : "—";
+  }
   tbody.querySelectorAll(".f-site").forEach(sel => {
     sel.addEventListener("change", () => {
       const t = byId(sel.dataset.id);
@@ -1344,8 +1409,9 @@ function renderTabTable(){
     cb.addEventListener("change", () => { byId(cb.dataset.id).off = cb.checked; cb.closest("tr").classList.toggle("row-off", cb.checked); persistState(); compute(); });
   });
   tbody.querySelectorAll(".f-adjov").forEach(inp => {
-    inp.addEventListener("input", () => { const v = numOrNull(inp.value); byId(inp.dataset.id).adjOv = v === null ? null : Math.max(0, v); inp.classList.toggle("overridden", v !== null); persistState(); compute(); });
+    inp.addEventListener("input", () => { const v = numOrNull(inp.value); byId(inp.dataset.id).adjOv = v === null ? null : Math.max(0, v); inp.classList.toggle("overridden", v !== null); persistState(); refreshUsed(inp.dataset.id); compute(); });
   });
+  tbody.querySelectorAll(".f-optimeov").forEach(inp => { inp.addEventListener("input", () => { byId(inp.dataset.id).oPetTime = inp.value; persistState(); }); });
   tbody.querySelectorAll(".f-oblank").forEach(b => { b.addEventListener("click", () => { const t = byId(b.dataset.id); t.oNameOv = ""; t.oSecOv = ""; persistState(); renderRoster(); compute(); }); });
   tbody.querySelectorAll(".f-oreset").forEach(b => { b.addEventListener("click", () => { const t = byId(b.dataset.id); t.oNameOv = null; t.oSecOv = null; persistState(); renderRoster(); compute(); }); });
   tbody.querySelectorAll(".f-onameov").forEach(inp => {
@@ -1378,6 +1444,7 @@ function renderTabTable(){
       const v = numOrNull(inp.value);
       byId(inp.dataset.id).ownSec = v === null ? null : Math.round(v);
       persistState();
+      refreshUsed(inp.dataset.id);
     });
   });
 }
