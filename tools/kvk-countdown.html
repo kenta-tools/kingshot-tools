@@ -1597,7 +1597,7 @@ function renderTabTable(){
     });
   });
   tbody.querySelectorAll(".f-use").forEach(cb => {
-    cb.addEventListener("change", () => { byId(cb.dataset.id).usePet = cb.checked; persistState(); renderRoster(); });
+    cb.addEventListener("change", () => { byId(cb.dataset.id).usePet = cb.checked; persistState(); renderRoster(); compute(); });
   });
   tbody.querySelectorAll(".f-own-sec").forEach(inp => {
     inp.addEventListener("input", () => {
@@ -1608,6 +1608,7 @@ function renderTabTable(){
       inp.classList.toggle("overridden", v !== null);
       persistState();
       refreshUsed(inp.dataset.id);
+      compute();
     });
   });
 }
