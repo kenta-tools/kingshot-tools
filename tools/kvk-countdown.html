@@ -1008,38 +1008,48 @@ document.getElementById("sharedReloadBtn").addEventListener("click", () => {
   fetchRegData().then(() => loadSharedIntoState());
 });
 
-function sharedSaveRequest(tab, force){
-  return gasCall({ action: "kvkSave", eventId: currentEventId, tabId: tab.id, baseUpdatedAt: tab.updatedAt || "", force: !!force, rows: rosterRows, opps: isSettingsTab(tab) ? (tab.opps || []) : undefined });
+function sharedSaveRequest(tab, force, rows){
+  return gasCall({ action: "kvkSave", eventId: currentEventId, tabId: tab.id, baseUpdatedAt: tab.updatedAt || "", force: !!force, rows: rows || rosterRows, opps: isSettingsTab(tab) ? (tab.opps || []) : undefined });
 }
-document.getElementById("sharedSaveBtn").addEventListener("click", () => {
+// 「共有に保存」：変更のあるタブを全部まとめて保存する（変更が無ければ今のタブだけ）
+document.getElementById("sharedSaveBtn").addEventListener("click", async () => {
   if(!currentEventId){ sharedNoteSet("イベントを選んでください"); return; }
   if(!isEventEditable(currentEventId)){ sharedNoteSet(closedReason(currentEventId) + "更新できません"); return; }
-  const tab = sharedTab(sharedCurrentTabId);
-  if(!tab) return;
-  sharedNoteSet("保存中…");
-  sharedSaveRequest(tab, false).then(res => {
-    if(res.ok || !res.conflict) return res;
-    // 他の人が先にこのタブを保存していた：確認して、よければ自分の内容で上書きする
-    const ok = confirm(`他の人が先にこのタブ「${tab.title}」を更新しました（${formatTime(res.updatedAt)}）。\n\nOK：あなたの内容で上書き保存する\nキャンセル：保存しない（「最新を取得」で他の人の内容を読み込めます。あなたの編集は画面に残ります）`);
-    if(!ok) return { cancelled: true };
-    return sharedSaveRequest(tab, true);
-  }).then(res => {
-    if(res.cancelled){ sharedNoteSet("保存しませんでした（他の人の更新があります。「最新を取得」で読み込めます）"); return; }
-    if(!res.ok) throw new Error(res.error || "保存できませんでした");
+  stashSharedDraft(); // 今のタブの未保存の編集も下書きに含める
+  const cur = sharedTab(sharedCurrentTabId);
+  if(!cur) return;
+  let list = sharedTabs.filter(t => t.draft || (isSettingsTab(t) && t.oppsDirty));
+  if(!list.length) list = [cur];
+  sharedNoteSet("保存中…（" + list.length + "タブ）");
+  const done = [];
+  try {
+    for(const tab of list){
+      const rows = tab.draft ? tab.draft : (tab.id === cur.id ? JSON.parse(rowsSig(rosterRows)) : (tab.rows || []));
+      let res = await sharedSaveRequest(tab, false, rows);
+      if(!res.ok && res.conflict){
+        // 他の人が先にこのタブを保存していた：確認して、よければ自分の内容で上書きする
+        const ok = confirm(`他の人が先にタブ「${tab.title}」を更新しました（${formatTime(res.updatedAt)}）。\n\nOK：あなたの内容で上書き保存する\nキャンセル：このタブは保存しない（「最新を取得」で他の人の内容を読み込めます。あなたの編集は画面に残ります）`);
+        if(!ok){ sharedNoteSet("「" + tab.title + "」は保存しませんでした（他の人の更新があります）。" + (done.length ? "保存済み：" + done.join("、") : "")); renderTabBar(); return; }
+        res = await sharedSaveRequest(tab, true, rows);
+      }
+      if(!res.ok) throw new Error("「" + tab.title + "」：" + (res.error || "保存できませんでした"));
+      tab.rows = JSON.parse(JSON.stringify(rows));
+      tab.updatedAt = res.updatedAt || new Date().toISOString();
+      delete tab.draft;
+      if(isSettingsTab(tab)) delete tab.oppsDirty;
+      const rec = sharedRec(true);
+      rec.updatedAt = tab.updatedAt;
+      if(sharedTabs[0] === tab) rec.rows = tab.rows; // 古い画面との互換（最初のタブの名簿）
+      done.push(tab.title);
+    }
     sharedDirty = false;
-    tab.rows = JSON.parse(rowsSig(rosterRows));
-    tab.updatedAt = res.updatedAt || new Date().toISOString();
-    delete tab.draft;
-    if(isSettingsTab(tab)) delete tab.oppsDirty;
-    const rec = sharedRec(true);
-    rec.updatedAt = tab.updatedAt;
-    if(sharedTabs[0] === tab) rec.rows = tab.rows; // 古い画面との互換（最初のタブの名簿）
     sharedSnapshot = rowsSig(rosterRows);
     renderTabBar();
-    sharedNoteSet("「" + tab.title + "」を保存しました（最終更新: " + formatTime(tab.updatedAt) + "）");
-  }).catch(e => {
-    sharedNoteSet("保存できませんでした: " + e.message);
-  });
+    sharedNoteSet(done.length + "個のタブを保存しました（" + done.join("、") + "）");
+  } catch(e){
+    renderTabBar();
+    sharedNoteSet("保存できませんでした: " + e.message + (done.length ? "（保存済み：" + done.join("、") + "）" : ""));
+  }
 });
 
 // --- 拠点（ほかのタブごと） ---
@@ -1221,6 +1231,16 @@ function refreshGroupSelects(){
     const r = rows.find(x => x.id === sel.dataset.id);
     sel.innerHTML = groupOptionsHtml(r ? r.group : sel.value);
   });
+}
+// 名簿タブの「グループ」プルダウン：設定タブの名前・使われているグループ名から選ぶ。今のグループが選ばれた状態で出す
+function tabGroupOptionsHtml(s, t){
+  const eff = (groupFor(s, t) || "").trim();
+  const none = !eff || NO_GROUP.has(eff);
+  const list = groupChoices();
+  if(!none && !list.includes(eff)) list.push(eff);
+  return '<option value="なし"' + (none ? " selected" : "") + '>（なし）</option>'
+    + list.map(g => '<option value="' + escapeAttr(g) + '"' + (!none && g === eff ? " selected" : "") + '>' + escapeAttr(g) + '</option>').join("")
+    + (t.groupOv != null ? '<option value="__reset">↺ 設定の値に戻す</option>' : "");
 }
 function refreshGroupDatalist(){
   const seen = groupChoices();
@@ -1484,7 +1504,7 @@ function renderTabTable(){
       <td class="roster-name">${escapeAttr(s.name)}</td>
       <td class="pet-use"><input type="checkbox" data-id="${t.id}" class="f-use" ${t.usePet ? "checked" : ""} title="ONならペットありの秒数を使う（ペットありが空欄のときはペットなし）"></td>
       <td class="tg-pt">${escapeAttr(s.petTime || "") || "—"}</td>
-      <td><input type="text" data-id="${t.id}" class="f-grpov${t.groupOv != null ? " overridden" : ""}" list="groupDatalist" value="${t.groupOv != null ? escapeAttr(t.groupOv) : ""}" placeholder="${escapeAttr(s.group || "")}" title="このタブだけのグループ。空欄にすると設定タブの値に戻ります（グループ無しにしたいときは「なし」）"></td>
+      <td><select data-id="${t.id}" class="f-grpov${t.groupOv != null ? " overridden" : ""}" title="このタブのグループ。いつでも選び直せます（「↺ 設定の値に戻す」で設定タブの値に戻ります）">${tabGroupOptionsHtml(s, t)}</select></td>
       <td><select data-id="${t.id}" class="f-site${t.siteOv ? " overridden" : ""}" title="この人の向かう先。タブの向かう先（${siteLabel(siteFor(null, tab))}）と違う所へ行く人だけ変えます">${SITES.map(x => `<option value="${x.k}"${x.k === site ? " selected" : ""}>${x.label}</option>`).join("")}</select></td>
       <td>${s.plain[site] == null ? "—" : s.plain[site]}</td>
       <td>${s.petOv[site] == null ? "—" : s.petOv[site]}</td>
@@ -1554,8 +1574,14 @@ function renderTabTable(){
   tbody.querySelectorAll(".f-osecov").forEach(inp => {
     inp.addEventListener("input", () => { const v = numOrNull(inp.value); byId(inp.dataset.id).oSecOv = v; inp.classList.toggle("overridden", v !== null); persistState(); compute(); });
   });
-  tbody.querySelectorAll(".f-grpov").forEach(inp => {
-    inp.addEventListener("input", () => { const g = inp.value.trim(); byId(inp.dataset.id).groupOv = g === "" ? null : g; inp.classList.toggle("overridden", g !== ""); persistState(); refreshAdj(inp.dataset.id); refreshUsed(inp.dataset.id); refreshOppLock(inp.dataset.id); compute(); });
+  tbody.querySelectorAll(".f-grpov").forEach(sel => {
+    sel.addEventListener("change", () => {
+      const v = sel.value;
+      byId(sel.dataset.id).groupOv = v === "__reset" ? null : v; // "なし"＝このタブではグループなし
+      persistState();
+      renderRoster(); // 遅延の初期値・相手の入力可否・プルダウンを合わせて出し直す
+      compute();
+    });
   });
   tbody.querySelectorAll(".f-use").forEach(cb => {
     cb.addEventListener("change", () => { byId(cb.dataset.id).usePet = cb.checked; persistState(); renderRoster(); });
