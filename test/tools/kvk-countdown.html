@@ -314,7 +314,7 @@
 
 <div class="panel" id="oppPanel" style="display:none;">
   <h2>相手の名前</h2>
-  <p class="save-note">相手の名前・秒数・ペット時刻を入れておきます。各タブで相手の名前が同じ人には、ここの秒数・ペット時刻が初期値として入ります（各タブでも、その人だけ書き換えられます）。</p>
+  <p class="save-note">各タブの「相手の名前」プルダウンに出る人（突合せの相手の全員と、ここに入れた人）が並びます。秒数・ペット時刻を入れておきます。各タブで相手の名前が同じ人には、ここの秒数・ペット時刻が初期値として入ります（各タブでも、その人だけ書き換えられます）。</p>
   <div class="table-scroll" style="max-height:none;">
   <table id="opp-table" style="min-width:0; width:auto;">
     <thead><tr><th>相手の名前</th><th>秒数</th><th>ペット<br>時刻</th><th></th></tr></thead>
@@ -481,6 +481,7 @@ function fetchOpponentNames(){
       if(!data || !Array.isArray(data.names)) return;
       matchupNamesCache = data.names.slice();
       refreshOppNameList();
+      renderOppPanel();
       const note = document.getElementById("opponentNote");
       if(note) note.textContent = `相手候補: ${data.opponentLabel}（更新: ${formatTime(data.updatedAt)}）`;
     })
@@ -1270,12 +1271,32 @@ function renderOppPanel(){
   if(!settings) return;
   const st = oppStore(); if(!st) return;
   const tb = document.getElementById("opp-body");
-  tb.innerHTML = st.opps.length ? st.opps.map(o => `<tr><td><input type="text" data-id="${o.id}" class="f-oname2" style="min-width:12em" value="${escapeAttr(o.name || "")}"></td><td><input type="number" step="1" data-id="${o.id}" class="f-osec2" style="width:4em" value="${o.sec === "" || o.sec == null ? "" : o.sec}"></td><td><input type="text" data-id="${o.id}" class="f-optime2" style="width:5em" value="${escapeAttr(o.petTime || "")}" placeholder="例 12:30"></td><td><button type="button" class="btn secondary small f-odel2" data-id="${o.id}">削除</button></td></tr>`).join("") : '<tr><td colspan="4" class="none">「＋相手を追加」で入れてください</td></tr>';
+  // 表に出す行：入れた相手（名前も直せる）＋ プルダウンに出る突合せの相手で、まだ表に無い人（名前は固定。秒数・ペット時刻を入れると表に加わる）
+  const have = new Set(st.opps.map(o => (o.name || "").trim()));
+  const virt = matchupNamesCache.filter(n => n && !have.has(n));
+  const numV = v => (v === "" || v == null ? "" : v);
+  const real = st.opps.map(o => `<tr><td><input type="text" data-id="${o.id}" class="f-oname2" style="min-width:12em" value="${escapeAttr(o.name || "")}"></td><td><input type="number" step="1" data-id="${o.id}" class="f-osec2" style="width:4em" value="${numV(o.sec)}"></td><td><input type="text" data-id="${o.id}" class="f-optime2" style="width:5em" value="${escapeAttr(o.petTime || "")}" placeholder="例 12:30"></td><td><button type="button" class="btn secondary small f-odel2" data-id="${o.id}">削除</button></td></tr>`);
+  const virtual = virt.map(n => `<tr><td class="roster-name" data-vname="${escapeAttr(n)}">${escapeAttr(n)}</td><td><input type="number" step="1" data-vname="${escapeAttr(n)}" class="f-osec2" style="width:4em" value=""></td><td><input type="text" data-vname="${escapeAttr(n)}" class="f-optime2" style="width:5em" value="" placeholder="例 12:30"></td><td></td></tr>`);
+  tb.innerHTML = (real.length || virtual.length) ? real.concat(virtual).join("") : '<tr><td colspan="4" class="none">「＋相手を追加」で入れてください</td></tr>';
+  // 行の相手を取り出す（突合せの相手の行は、最初に入力した時点で表の行になる）
   const by = id => st.opps.find(o => o.id === id);
+  function oppOf(inp){
+    if(inp.dataset.id) return by(inp.dataset.id);
+    const name = inp.dataset.vname;
+    const o = { id: newId(), name: name, sec: "", petTime: "" };
+    st.opps.push(o);
+    const tr = inp.closest("tr");
+    tr.querySelectorAll("[data-vname]").forEach(el => { el.dataset.id = o.id; delete el.dataset.vname; });
+    const nameTd = tr.querySelector("td.roster-name");
+    if(nameTd){ nameTd.outerHTML = '<td><input type="text" data-id="' + o.id + '" class="f-oname2" style="min-width:12em" value="' + escapeAttr(name) + '"></td>'; const ni = tr.querySelector(".f-oname2"); ni.addEventListener("input", () => { by(ni.dataset.id).name = ni.value; oppMarkDirty(); }); }
+    const del = tr.lastElementChild; if(del && !del.children.length) del.innerHTML = '<button type="button" class="btn secondary small f-odel2" data-id="' + o.id + '">削除</button>';
+    const db = tr.querySelector(".f-odel2"); if(db) db.addEventListener("click", () => { st.opps = st.opps.filter(x => x.id !== db.dataset.id); oppMarkDirty(); renderOppPanel(); });
+    return o;
+  }
   tb.querySelectorAll(".f-oname2").forEach(inp => inp.addEventListener("input", () => { by(inp.dataset.id).name = inp.value; oppMarkDirty(); }));
-  tb.querySelectorAll(".f-osec2").forEach(inp => inp.addEventListener("input", () => { by(inp.dataset.id).sec = inp.value === "" ? "" : (parseFloat(inp.value) || 0); oppMarkDirty(); }));
-  tb.querySelectorAll(".f-optime2").forEach(inp => inp.addEventListener("input", () => { by(inp.dataset.id).petTime = inp.value; oppMarkDirty(); }));
-  tb.querySelectorAll(".f-odel2").forEach(b => b.addEventListener("click", () => { st.opps = st.opps.filter(o => o.id !== b.dataset.id); oppMarkDirty(); renderOppPanel(); }));
+  tb.querySelectorAll(".f-osec2").forEach(inp => inp.addEventListener("input", () => { oppOf(inp).sec = inp.value === "" ? "" : (parseFloat(inp.value) || 0); oppMarkDirty(); }));
+  tb.querySelectorAll(".f-optime2").forEach(inp => inp.addEventListener("input", () => { oppOf(inp).petTime = inp.value; oppMarkDirty(); }));
+  tb.querySelectorAll(".f-odel2").forEach(bt => bt.addEventListener("click", () => { st.opps = st.opps.filter(o => o.id !== bt.dataset.id); oppMarkDirty(); renderOppPanel(); }));
 }
 document.getElementById("oppAddBtn").addEventListener("click", () => {
   const st = oppStore(); if(!st) return;
