@@ -269,6 +269,13 @@ function kvkTime_(v, isEnd) {
   return /^([0-9]|1[0-9]|2[0-3]):(00|30)$/.test(v) ? v : "";
 }
 
+// 設定タブの「相手の名前」表（相手の名前・秒数・ペット時刻）
+function kvkOpps_(list) {
+  return (Array.isArray(list) ? list : []).slice(0, 100).map(function(o) {
+    return { id: clip_(o && o.id, 24), name: clip_(o && o.name, 40), sec: (o && o.sec === '') ? '' : numOrNull_(o && o.sec), petTime: clip_(o && o.petTime, 30) };
+  }).filter(function(o) { return o.id; });
+}
+
 // 保存データの1件から、タブの一覧を取り出す（tabsなしの昔の形は「標準」1つにする）。1件も無ければ []
 function kvkTabsOf_(rec) {
   if (!rec) return [];
@@ -277,7 +284,7 @@ function kvkTabsOf_(rec) {
       var settings = t.kind === "settings";
       return { id: t.id, title: settings ? "設定" : (t.title || "名簿"), kind: settings ? "settings" : "tab",
         site: settings ? "" : (KVK_SITES.indexOf(t.site) >= 0 ? t.site : "castle"),
-        matchupId: t.matchupId || "", timeFrom: settings ? "" : kvkTime_(t.timeFrom, false), timeTo: settings ? "" : kvkTime_(t.timeTo, true), rows: t.rows || [], updatedAt: t.updatedAt || "" };
+        matchupId: t.matchupId || "", timeFrom: settings ? "" : kvkTime_(t.timeFrom, false), timeTo: settings ? "" : kvkTime_(t.timeTo, true), opps: settings ? kvkOpps_(t.opps) : [], rows: t.rows || [], updatedAt: t.updatedAt || "" };
     });
   }
   return kvkDefaultTabs_(); // 昔の形：新しい形（設定＋名簿1）として扱う。保存されるまで元のデータは触らない
@@ -331,6 +338,7 @@ function kvkSave_(token, p) {
         return { ok: false, status: 409, conflict: true, error: "他の人が先にこのタブを更新しました", updatedAt: tab.updatedAt };
       }
       tab.rows = kvkRowsFor_(tab.kind, p.rows);
+      if (tab.kind === "settings" && Array.isArray(p.opps)) tab.opps = kvkOpps_(p.opps);
       tab.updatedAt = new Date().toISOString();
       kvkPutTabs_(d, p.eventId, tabs);
 
