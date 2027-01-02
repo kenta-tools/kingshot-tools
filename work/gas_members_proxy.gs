@@ -261,6 +261,14 @@ function kvkDefaultTabs_() {
   ];
 }
 
+// タブの時間（30分単位。""＝未設定。終了だけ24:00も可）
+function kvkTime_(v, isEnd) {
+  v = String(v === null || v === undefined ? "" : v).trim();
+  if (!v) return "";
+  if (isEnd && v === "24:00") return v;
+  return /^([0-9]|1[0-9]|2[0-3]):(00|30)$/.test(v) ? v : "";
+}
+
 // 保存データの1件から、タブの一覧を取り出す（tabsなしの昔の形は「標準」1つにする）。1件も無ければ []
 function kvkTabsOf_(rec) {
   if (!rec) return [];
@@ -269,7 +277,7 @@ function kvkTabsOf_(rec) {
       var settings = t.kind === "settings";
       return { id: t.id, title: settings ? "設定" : (t.title || "名簿"), kind: settings ? "settings" : "tab",
         site: settings ? "" : (KVK_SITES.indexOf(t.site) >= 0 ? t.site : "castle"),
-        matchupId: t.matchupId || "", rows: t.rows || [], updatedAt: t.updatedAt || "" };
+        matchupId: t.matchupId || "", timeFrom: settings ? "" : kvkTime_(t.timeFrom, false), timeTo: settings ? "" : kvkTime_(t.timeTo, true), rows: t.rows || [], updatedAt: t.updatedAt || "" };
     });
   }
   return kvkDefaultTabs_(); // 昔の形：新しい形（設定＋名簿1）として扱う。保存されるまで元のデータは触らない
@@ -356,14 +364,14 @@ function kvkTabs_(token, p) {
       if (!tabs.length) tabs = kvkDefaultTabs_();
       var tab = p.tabId ? tabs.filter(function(t) { return t.id === p.tabId; })[0] : null;
       // 設定タブは、複製（kind:settingsの追加）・名前変更・削除・移動を受け付けない
-      if (tab && tab.kind === "settings" && (op === "rename" || op === "delete" || op === "setSite")) return { ok: false, status: 400, error: "設定タブは変更できません" };
+      if (tab && tab.kind === "settings" && (op === "rename" || op === "delete" || op === "setSite" || op === "setTime")) return { ok: false, status: 400, error: "設定タブは変更できません" };
       var result = {};
 
       if (op === "add") {
         if (p.kind === "settings") return { ok: false, status: 400, error: "設定タブは追加・複製できません" };
         if (tabs.length >= KVK_MAX_TABS) return { ok: false, status: 400, error: "タブは「設定」のほかに" + (KVK_MAX_TABS - 1) + "個までです" };
         var title = clip_(p.title, 20) || "名簿" + tabs.length;
-        var nt = { id: "t" + Utilities.getUuid().replace(/-/g, "").slice(0, 8), title: title, kind: "tab", site: KVK_SITES.indexOf(p.site) >= 0 ? p.site : "castle", matchupId: clip_(p.matchupId, 40),
+        var nt = { id: "t" + Utilities.getUuid().replace(/-/g, "").slice(0, 8), title: title, kind: "tab", site: KVK_SITES.indexOf(p.site) >= 0 ? p.site : "castle", matchupId: clip_(p.matchupId, 40), timeFrom: kvkTime_(p.timeFrom, false), timeTo: kvkTime_(p.timeTo, true),
           rows: kvkTabRows_(p.rows), updatedAt: new Date().toISOString() };
         tabs.push(nt);
         result.tabId = nt.id;
@@ -376,6 +384,10 @@ function kvkTabs_(token, p) {
         if (!tab) return { ok: false, status: 404, error: "そのタブが見つかりません" };
         if (KVK_SITES.indexOf(p.site) < 0) return { ok: false, status: 400, error: "拠点が正しくありません" };
         tab.site = p.site;
+      } else if (op === "setTime") {
+        if (!tab) return { ok: false, status: 404, error: "そのタブが見つかりません" };
+        tab.timeFrom = kvkTime_(p.timeFrom, false);
+        tab.timeTo = kvkTime_(p.timeTo, true);
       } else if (op === "setMatchup") {
         if (!tab) return { ok: false, status: 404, error: "そのタブが見つかりません" };
         tab.matchupId = clip_(p.matchupId, 40);
