@@ -73,6 +73,13 @@
   .table-scroll{ max-height:75vh; overflow:auto; }
   #roster-table thead th{ position:sticky; top:0; z-index:2; box-shadow:inset 0 -1px 0 var(--border); }
   #roster-table thead tr.hdr2 th{ top:var(--hdr1, 34px); }
+  /* 名簿タブ：対象外は縦書き、行先は全角3文字が入る幅 */
+  #roster-table th.col-off{ writing-mode:vertical-rl; text-orientation:upright; white-space:nowrap; padding:6px 4px; letter-spacing:2px; }
+  #roster-table th.col-site, #roster-table td select.f-site{ min-width:5.2em; }
+  .mv{ display:inline-flex; flex-direction:column; vertical-align:middle; margin-right:2px; }
+  .mv-btn{ border:1px solid #ccc; background:#fff; color:#555; font-size:9px; line-height:1; padding:1px 4px; cursor:pointer; }
+  .mv-btn:hover{ background:#eef1f7; color:var(--accent); }
+  td.mv-cell{ white-space:nowrap; }
   #roster-table.settings-table{ min-width:780px; table-layout:fixed; width:100%; }
   #roster-table.settings-table th, #roster-table.settings-table td{ padding:3px 2px; }
   #roster-table.settings-table input[type=number]{ min-width:0; padding:2px 1px; text-align:center; -moz-appearance:textfield; }
@@ -569,7 +576,13 @@ function rowsFromTab(t){
 function reconcileTabRows(rows, settingsRows){
   const by = {};
   (rows || []).forEach(r => { if(r && r.id) by[r.id] = r; });
-  return settingsRows.filter(s => s.name.trim()).map(s => newTabRow(Object.assign({}, by[s.id] || {}, { id: s.id })));
+  // 並び順：このタブで保存している順を優先し、設定タブで増えた人は最後に足す（タブごとに並べ替え可能）
+  const active = settingsRows.filter(s => s.name.trim());
+  const sIds = new Set(active.map(s => s.id));
+  const order = [];
+  (rows || []).forEach(r => { if(r && r.id && sIds.has(r.id) && !order.includes(r.id)) order.push(r.id); });
+  active.forEach(s => { if(!order.includes(s.id)) order.push(s.id); });
+  return order.map(id => newTabRow(Object.assign({}, by[id] || {}, { id })));
 }
 function settingsTabOf(list){ return list.find(isSettingsTab); }
 // 設定タブの今の行（共有では保存していない下書きも含む）
@@ -1088,6 +1101,18 @@ function addRow(){
   renderRoster();
   persistState();
 }
+// 行の上下入れ替え（設定タブも名簿タブも。名簿タブはそのタブだけの並び順）
+function moveRow(id, dir){
+  const i = rosterRows.findIndex(r => r.id === id), j = i + dir;
+  if(i < 0 || j < 0 || j >= rosterRows.length) return;
+  const t = rosterRows[i]; rosterRows[i] = rosterRows[j]; rosterRows[j] = t;
+  persistState();
+  renderRoster();
+  compute();
+}
+function moveBtns(id){
+  return '<span class="mv"><button type="button" class="mv-btn" onclick="moveRow(\''+id+'\',-1)" title="ひとつ上へ">▲</button><button type="button" class="mv-btn" onclick="moveRow(\''+id+'\',1)" title="ひとつ下へ">▼</button></span>';
+}
 function removeRow(id){
   rosterRows = rosterRows.filter(r => r.id !== id);
   renderRoster();
@@ -1145,7 +1170,7 @@ function renderRoster(){
 function renderSettingsTable(){
   const thead = document.getElementById("roster-head");
   // 列の幅：名前とグループは同じ幅、秒数の列は狭く（横スクロールなしで画面に収める）
-  const colw = [12, 12].concat(SITES.flatMap(() => [5.6, 5.6]), [7, 7, 5]);
+  const colw = [12, 12].concat(SITES.flatMap(() => [5.3, 5.3]), [6.5, 6.5, 8.5]);
   const rt = document.getElementById("roster-table");
   rt.querySelectorAll("colgroup").forEach(c => c.remove());
   rt.insertAdjacentHTML("afterbegin", "<colgroup>" + colw.map(w => `<col style="width:${w}%">`).join("") + "</colgroup>");
@@ -1169,7 +1194,7 @@ function renderSettingsTable(){
       ${SITES.map(s => `<td><input type="number" data-id="${row.id}" data-site="${s.k}" class="f-plain" value="${row.plain[s.k] == null ? "" : row.plain[s.k]}"></td><td class="march-pet-cell">${petCellHtml(row, s.k)}</td>`).join("")}
       <td><input type="text" data-id="${row.id}" class="f-ptime" value="${escapeAttr(row.petTime)}" placeholder="例 12:30"></td>
       <td><input type="text" data-id="${row.id}" class="f-optime" value="${escapeAttr(row.oPetTime)}" placeholder="例 12:30"></td>
-      <td><button type="button" class="btn secondary small" onclick="removeRow('${row.id}')">削除</button></td>
+      <td class="mv-cell">${moveBtns(row.id)}<button type="button" class="btn secondary small" onclick="removeRow('${row.id}')">削除</button></td>
     `;
     tbody.appendChild(tr);
   });
@@ -1268,9 +1293,10 @@ function renderTabTable(){
   const site = SITE_KEYS.includes(tab.site) ? tab.site : "castle";
   const thead = document.getElementById("roster-head");
   thead.innerHTML = `<tr>
-    <th>対象外<br><span style="font-weight:400;font-size:.75em">（このタブだけ）</span></th><th>名前</th><th>向かう先<br><span style="font-weight:400;font-size:.75em">（この行だけ）</span></th><th>設定の秒数<br>ペットなし</th><th>設定の秒数<br>ペットあり</th>
-    <th>採用<br>（ペットあり）</th><th>個別入力</th><th>このタブの秒数<br>（向かう先の秒数）</th>
-    <th>遅延秒数<br><span style="font-weight:400;font-size:.75em">（このタブだけ・空欄＝設定の値）</span></th><th>グループ<br><span style="font-weight:400;font-size:.75em">（このタブだけ・空欄＝設定の値）</span></th><th>相手の名前<br><span style="font-weight:400;font-size:.75em">（このタブだけ・空欄＝元の値）</span></th><th>相手の秒数<br><span style="font-weight:400;font-size:.75em">（このタブだけ・空欄＝元の値）</span></th></tr>`;
+    <th rowspan="2">順</th><th rowspan="2" class="col-off">対象外</th><th rowspan="2">名前</th><th rowspan="2">グループ<br><span style="font-weight:400;font-size:.75em">（このタブだけ・空欄＝設定の値）</span></th><th rowspan="2" class="col-site">行先</th><th colspan="2">設定の秒数</th>
+    <th rowspan="2">ペット有無</th><th rowspan="2">個別入力</th><th rowspan="2">秒数</th>
+    <th rowspan="2">遅延秒数<br><span style="font-weight:400;font-size:.75em">（このタブだけ・空欄＝設定の値）</span></th><th rowspan="2">相手の名前<br><span style="font-weight:400;font-size:.75em">（このタブだけ・空欄＝元の値）</span></th><th rowspan="2">相手の秒数<br><span style="font-weight:400;font-size:.75em">（このタブだけ・空欄＝元の値）</span></th></tr>
+    <tr class="hdr2"><th>ペットなし</th><th>ペットあり</th></tr>`;
   const tbody = document.getElementById("roster-body");
   tbody.innerHTML = "";
   const sets = settingsRowsNow();
@@ -1288,8 +1314,10 @@ function renderTabTable(){
     const tr = document.createElement("tr");
     if(t.off) tr.classList.add("row-off");
     tr.innerHTML = `
+      <td class="mv-cell">${moveBtns(t.id)}</td>
       <td class="pet-use"><input type="checkbox" data-id="${t.id}" class="f-off" ${t.off ? "checked" : ""} title="このタブでは対象者から外します（設定タブの名簿には残ります）"></td>
       <td class="roster-name">${escapeAttr(s.name)}</td>
+      <td><input type="text" data-id="${t.id}" class="f-grpov${t.groupOv != null ? " overridden" : ""}" list="groupDatalist" value="${t.groupOv != null ? escapeAttr(t.groupOv) : ""}" placeholder="${escapeAttr(s.group || "")}" title="このタブだけのグループ。空欄にすると設定タブの値に戻ります（グループ無しにしたいときは「なし」）"></td>
       <td><select data-id="${t.id}" class="f-site${t.siteOv ? " overridden" : ""}" title="この人の向かう先。タブの向かう先（${siteLabel(siteFor(null, tab))}）と違う所へ行く人だけ変えます">${SITES.map(x => `<option value="${x.k}"${x.k === site ? " selected" : ""}>${x.label}</option>`).join("")}</select></td>
       <td>${s.plain[site] == null ? "—" : s.plain[site]}</td>
       <td>${petShown}</td>
@@ -1297,8 +1325,8 @@ function renderTabTable(){
       <td class="pet-use"><input type="checkbox" data-id="${t.id}" class="f-own" ${t.own ? "checked" : ""}></td>
       <td><input type="number" step="1" data-id="${t.id}" class="f-own-sec${t.own ? " overridden" : ""}" value="${used ? Math.round(used.sec) : ""}" placeholder="未入力"${t.own ? "" : " disabled"}></td>
       <td><input type="number" step="1" min="0" data-id="${t.id}" class="f-adjov${t.adjOv != null ? " overridden" : ""}" value="${t.adjOv != null ? t.adjOv : ""}" placeholder="${s.adj || 0}" title="このタブだけの遅延秒数。空欄にすると設定タブの値（${s.adj || 0}）に戻ります"></td>
-      <td><input type="text" data-id="${t.id}" class="f-grpov${t.groupOv != null ? " overridden" : ""}" list="groupDatalist" value="${t.groupOv != null ? escapeAttr(t.groupOv) : ""}" placeholder="${escapeAttr(s.group || "")}" title="このタブだけのグループ。空欄にすると設定タブの値に戻ります（グループ無しにしたいときは「なし」）"></td><td><input type="text" data-id="${t.id}" class="f-onameov${t.oNameOv != null ? " overridden" : ""}" list="opponentNameList" value="${t.oNameOv ? escapeAttr(t.oNameOv) : ""}" placeholder="${t.oNameOv === "" ? "（空欄にしています）" : escapeAttr(tabOpponentName(s))}" title="このタブだけの相手の名前。空欄にすると、突合せ／設定タブの値に戻ります"></td>
-      <td><input type="number" step="1" data-id="${t.id}" class="f-osecov${t.oSecOv != null ? " overridden" : ""}" value="${t.oSecOv !== null && t.oSecOv !== undefined && t.oSecOv !== "" ? t.oSecOv : ""}" placeholder="${t.oSecOv === "" ? "（空欄）" : (s.opponentSec === "" ? "" : s.opponentSec)}" title="このタブだけの相手の秒数。空欄にすると設定タブの値に戻ります"> ${t.oNameOv === "" ? `<button type="button" class="btn secondary small f-oreset" data-id="${t.id}" title="元の相手に戻す">戻す</button>` : `<button type="button" class="btn secondary small f-oblank" data-id="${t.id}" title="このタブでは相手を空欄にする">空にする</button>`}</td>`;
+      <td><input type="text" data-id="${t.id}" class="f-onameov${t.oNameOv != null ? " overridden" : ""}" list="opponentNameList" value="${t.oNameOv ? escapeAttr(t.oNameOv) : ""}" placeholder="${t.oNameOv === "" ? "（空欄にしています）" : escapeAttr(tabOpponentName(s))}" title="このタブだけの相手の名前。空欄にすると、突合せ／設定タブの値に戻ります"></td>
+      <td><input type="number" step="1" data-id="${t.id}" class="f-osecov${t.oSecOv != null ? " overridden" : ""}" value="${t.oSecOv !== null && t.oSecOv !== undefined && t.oSecOv !== "" ? t.oSecOv : ""}" placeholder="${t.oSecOv === "" ? "（空欄）" : (s.opponentSec === "" ? "" : s.opponentSec)}" title="このタブだけの相手の秒数。空欄にすると設定タブの値に戻ります"> ${t.oNameOv === "" ? `<button type="button" class="btn secondary small f-oreset" data-id="${t.id}" title="元の相手に戻す">戻す</button>` : ""}</td>`;
     tbody.appendChild(tr);
   });
   function byId(id){ return rosterRows.find(r => r.id === id); }
