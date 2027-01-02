@@ -1240,6 +1240,21 @@ window.addEventListener("resize", syncHdr1);
 let matchupNamesCache = [];
 function oppStore(){ const st = settingsTabOf(curTabs()); if(st && !Array.isArray(st.opps)) st.opps = []; return st; }
 function oppMarkDirty(){ const st = oppStore(); if(st && mode === "shared") st.oppsDirty = true; persistState(); refreshOppNameList(); }
+// 各タブの「相手の名前」プルダウンの選択肢：設定タブの「相手の名前」表＋突合せの相手の全員（いま選んでいる名前が無ければ足す）
+function oppAllNames(){
+  const st = settingsTabOf(curTabs());
+  const names = [];
+  ((st && st.opps) || []).forEach(o => { const n = (o.name || "").trim(); if(n && !names.includes(n)) names.push(n); });
+  matchupNamesCache.forEach(n => { if(n && !names.includes(n)) names.push(n); });
+  return names;
+}
+function oppOptionsHtml(cur, overridden){
+  const names = oppAllNames();
+  if(cur && !names.includes(cur)) names.push(cur);
+  return '<option value=""' + (cur === "" ? " selected" : "") + '>（なし）</option>'
+    + names.map(n => '<option value="' + escapeAttr(n) + '"' + (n === cur ? " selected" : "") + '>' + escapeAttr(n) + '</option>').join("")
+    + (overridden ? '<option value="__reset">↺ 初期値に戻す</option>' : "");
+}
 function refreshOppNameList(){
   const st = settingsTabOf(curTabs());
   const names = matchupNamesCache.slice();
@@ -1449,7 +1464,7 @@ function renderTabTable(){
       <td><input type="number" step="1" data-id="${t.id}" class="f-own-sec${t.own ? " overridden" : ""}" value="${t.own && t.ownSec != null ? t.ownSec : ""}" placeholder="" title="この人だけ、入れた秒数を使います（空欄ならペット有無どおり）"></td>
       <td class="tg f-actual" data-id="${t.id}">${used ? Math.max(0, Math.round(used.sec - adjFor(s, t))) : "—"}</td>
       <td><input type="number" step="1" min="0" data-id="${t.id}" class="f-adjov${t.adjOv != null ? " overridden" : ""}" value="${adjFor(s, t)}" placeholder="${defaultAdj(s, t)}" title="このタブの遅延秒数。名前とグループが同じ人は初期値1。変えると黄色になり、空欄にすると初期値（${defaultAdj(s, t)}）に戻ります"></td>
-      <td><input type="text" data-id="${t.id}"${lock} class="f-onameov${t.oNameOv != null ? " overridden" : ""}" list="opponentNameList" value="${t.oNameOv ? escapeAttr(t.oNameOv) : ""}" placeholder="${t.oNameOv === "" ? "（空欄にしています）" : escapeAttr(tabOpponentName(s))}" title="このタブだけの相手の名前。空欄にすると、突合せ／設定タブの値に戻ります"></td>
+      <td><select data-id="${t.id}"${lock} class="f-onameov${t.oNameOv != null ? " overridden" : ""}" title="相手の名前を選びます（設定タブの「相手の名前」表と突合せの全員が出ます）">${oppOptionsHtml(tabOpponentName(s, t), t.oNameOv != null)}</select></td>
       <td><input type="number" step="1" data-id="${t.id}"${lock} class="f-osecov${t.oSecOv != null ? " overridden" : ""}" value="${t.oSecOv !== null && t.oSecOv !== undefined && t.oSecOv !== "" ? t.oSecOv : (t.oSecOv === "" || dsec === "" || dsec == null ? "" : dsec)}" placeholder="${t.oSecOv === "" ? "（空欄）" : (dsec === "" || dsec == null ? "" : dsec)}" title="相手の秒数。初期値は設定タブの「相手の設定」の値。書き換えるとこのタブだけ変わり（黄色）、空欄にすると初期値に戻ります"> ${t.oNameOv === "" ? `<button type="button" class="btn secondary small f-oreset" data-id="${t.id}" title="元の相手に戻す">戻す</button>` : ""}</td>
       <td><input type="text" data-id="${t.id}"${lock} class="f-optimeov${t.oPetTime != null ? " overridden" : ""}" value="${escapeAttr(t.oPetTime != null ? t.oPetTime : defaultOPetTime(s, t))}" placeholder="例 12:30" title="相手がペットを使った時刻のメモ（このタブだけ）"></td>`;
     tbody.appendChild(tr);
@@ -1499,8 +1514,15 @@ function renderTabTable(){
   tbody.querySelectorAll(".f-optimeov").forEach(inp => { inp.addEventListener("input", () => { byId(inp.dataset.id).oPetTime = inp.value; persistState(); }); });
   tbody.querySelectorAll(".f-oblank").forEach(b => { b.addEventListener("click", () => { const t = byId(b.dataset.id); t.oNameOv = ""; t.oSecOv = ""; persistState(); renderRoster(); compute(); }); });
   tbody.querySelectorAll(".f-oreset").forEach(b => { b.addEventListener("click", () => { const t = byId(b.dataset.id); t.oNameOv = null; t.oSecOv = null; persistState(); renderRoster(); compute(); }); });
-  tbody.querySelectorAll(".f-onameov").forEach(inp => {
-    inp.addEventListener("input", () => { const g = inp.value.trim(); byId(inp.dataset.id).oNameOv = g === "" ? null : g; inp.classList.toggle("overridden", g !== ""); persistState(); refreshOppDefaults(inp.dataset.id); compute(); });
+  tbody.querySelectorAll(".f-onameov").forEach(sel => {
+    sel.addEventListener("change", () => {
+      const t = byId(sel.dataset.id), v = sel.value;
+      t.oNameOv = v === "__reset" ? null : v; // ""＝このタブでは相手なし、名前＝このタブだけの相手、__reset＝初期値（突合せ／設定）に戻す
+      if(v === "__reset"){ t.oSecOv = null; t.oPetTime = null; }
+      persistState();
+      renderRoster();
+      compute();
+    });
   });
   tbody.querySelectorAll(".f-osecov").forEach(inp => {
     inp.addEventListener("input", () => { const v = numOrNull(inp.value); byId(inp.dataset.id).oSecOv = v; inp.classList.toggle("overridden", v !== null); persistState(); compute(); });
