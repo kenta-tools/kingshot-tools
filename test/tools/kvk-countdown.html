@@ -479,7 +479,7 @@ function fetchOpponentNames(){
     .then(r => r.ok ? r.json() : null)
     .then(data => {
       if(!data || !Array.isArray(data.names)) return;
-      matchupNamesCache = data.names.slice();
+      matchupNamesCache = data.names.slice(0, 12); // 相手の名前は、相手の上位12位まで（順位順に並んでいる）
       refreshOppNameList();
       renderOppPanel();
       const note = document.getElementById("opponentNote");
