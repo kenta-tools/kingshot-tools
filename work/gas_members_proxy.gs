@@ -272,7 +272,7 @@ function kvkTime_(v, isEnd) {
 // 設定タブの「相手の名前」表（相手の名前・秒数・ペット時刻）
 function kvkOpps_(list) {
   return (Array.isArray(list) ? list : []).slice(0, 100).map(function(o) {
-    return { id: clip_(o && o.id, 24), name: clip_(o && o.name, 40), sec: (o && o.sec === '') ? '' : numOrNull_(o && o.sec), petTime: clip_(o && o.petTime, 30) };
+    return { id: clip_(o && o.id, 24), name: clip_(o && o.name, 40), nick: clip_(o && o.nick, 40), sec: (o && o.sec === '') ? '' : numOrNull_(o && o.sec), petTime: clip_(o && o.petTime, 30) };
   }).filter(function(o) { return o.id; });
 }
 
