@@ -88,13 +88,15 @@
   #roster-table.settings-table .march-pet-cell{ white-space:nowrap; }
   #roster-table.settings-table input[type=number]{ width:3.4em; max-width:100%; }
   #roster-table.settings-table td.march-pet-cell input[type=number]{ width:3.4em; }
-  #roster-table:not(.settings-table) td.roster-name{ min-width:8em; }
+  #roster-table:not(.settings-table) td.roster-name, #roster-table:not(.settings-table) th.col-name, #roster-table:not(.settings-table) th.col-grp{ min-width:7em; }
+  #roster-table:not(.settings-table) td.tg-pt{ white-space:nowrap; }
   #roster-table:not(.settings-table) thead th{ white-space:nowrap; }
   #roster-table:not(.settings-table) thead tr.hdr2 th{ font-size:.75rem; }
   #roster-table:not(.settings-table) .f-adjov, #roster-table:not(.settings-table) .f-osecov{ min-width:0; width:3.2em; }
-  #roster-table:not(.settings-table) .f-optimeov{ min-width:0; width:4.8em; }
-  #roster-table:not(.settings-table) .f-onameov, #roster-table:not(.settings-table) .f-grpov{ min-width:0; width:5.2em; }
-  #roster-table:not(.settings-table) th, #roster-table:not(.settings-table) td{ padding:4px 3px; }
+  #roster-table:not(.settings-table) .f-optimeov{ min-width:0; width:4.2em; }
+  #roster-table:not(.settings-table) .f-onameov{ min-width:0; width:4.6em; }
+  #roster-table:not(.settings-table) .f-grpov{ min-width:0; width:6.4em; }
+  #roster-table:not(.settings-table) th, #roster-table:not(.settings-table) td{ padding:3px 2px; }
   #roster-table:not(.settings-table) input.f-own-sec{ width:3.2em; }
   #roster-table:not(.settings-table) td.tg{ white-space:nowrap; font-weight:bold; }
   #roster-table.settings-table .pet-reset{ padding:0; }
@@ -1039,16 +1041,19 @@ document.getElementById("siteSelect").addEventListener("change", function(){
 });
 
 // --- タブの時間（〇時〜〇時。30分単位・任意） ---
-function timeOptions(withEnd24){
-  let h = '<option value="">--:--</option>';
-  for(let m = 0; m <= (withEnd24 ? 1440 : 1410); m += 30){ const v = Math.floor(m / 60) + ":" + (m % 60 === 0 ? "00" : "30"); h += '<option value="' + v + '">' + v + '</option>'; }
-  return h;
+// 選べる時間は 21:00〜翌2:00 の30分単位（0:00〜2:00は翌日）
+const TIME_SLOTS = (function(){ const a = []; for(let m = 21 * 60; m <= 26 * 60; m += 30){ const mm = m % 1440; a.push(Math.floor(mm / 60) + ":" + (mm % 60 === 0 ? "00" : "30")); } return a; })();
+function timeOptions(cur){
+  const list = TIME_SLOTS.slice();
+  if(cur && !list.includes(cur)) list.push(cur); // 昔に入れた値は残す
+  return '<option value="">--:--</option>' + list.map(v => '<option value="' + v + '">' + v + '</option>').join("");
 }
-function timeMin(v){ if(!v) return null; const p = v.split(":"); return parseInt(p[0], 10) * 60 + parseInt(p[1], 10); }
+// 大小比較用：21時より前は翌日として数える
+function timeMin(v){ if(!v) return null; const p = v.split(":"); let m = parseInt(p[0], 10) * 60 + parseInt(p[1], 10); if(m < 21 * 60) m += 1440; return m; }
 function renderTimeSelect(){
   const a = document.getElementById("timeFrom"), b = document.getElementById("timeTo"), t = curTab();
   if(!a || !b || !t || isSettingsTab(t)) return;
-  a.innerHTML = timeOptions(false); b.innerHTML = timeOptions(true);
+  a.innerHTML = timeOptions(t.timeFrom); b.innerHTML = timeOptions(t.timeTo);
   a.value = t.timeFrom || ""; b.value = t.timeTo || "";
   a.disabled = b.disabled = !canEditTabs(); // 共有では管理者ログイン中だけ（全員に共有される）
   const bad = timeMin(t.timeFrom) !== null && timeMin(t.timeTo) !== null && timeMin(t.timeTo) <= timeMin(t.timeFrom);
@@ -1202,8 +1207,7 @@ function refreshGroupDatalist(){
 }
 
 function petCellHtml(row, site){
-  const ov = row.petOv[site] != null;
-  return `<input type="number" step="1" class="f-pet-site" data-id="${row.id}" data-site="${site}" value="${formatPetCell(row, site)}" title="ペットありの秒数（手入力）">${ov ? `<button type="button" class="pet-reset" data-id="${row.id}" data-site="${site}" title="入れた値を消して空に戻す">↺</button>` : ""}`;
+  return `<input type="number" step="1" class="f-pet-site" data-id="${row.id}" data-site="${site}" value="${formatPetCell(row, site)}" title="ペットありの秒数（手入力。消すと空欄）">`;
 }
 
 // 設定タブの2段ヘッダ：2段目を固定する位置（1段目の高さ）。画面幅が変わって折り返しが変わったときも合わせる
@@ -1348,7 +1352,7 @@ function renderTabTable(){
   const site = SITE_KEYS.includes(tab.site) ? tab.site : "castle";
   const thead = document.getElementById("roster-head");
   thead.innerHTML = `<tr>
-    <th rowspan="2">順</th><th rowspan="2" class="col-off">対象外</th><th rowspan="2">名前</th><th rowspan="2">ペット有無</th><th rowspan="2">グループ</th><th rowspan="2" class="col-site">行先</th>
+    <th rowspan="2">順</th><th rowspan="2" class="col-off">対象外</th><th rowspan="2" class="col-name">名前</th><th rowspan="2">ペット<br>有無</th><th rowspan="2">ペット時刻</th><th rowspan="2" class="col-grp">グループ</th><th rowspan="2" class="col-site">行先</th>
     <th colspan="3">行軍秒数</th><th rowspan="2">個別入力</th><th rowspan="2">対象秒数</th><th rowspan="2">実際に使う秒数</th>
     <th rowspan="2">遅延秒数</th><th colspan="3">相手</th></tr>
     <tr class="hdr2"><th>ペットなし</th><th>ペットあり</th><th>手動入力</th><th>名前</th><th>秒数</th><th>ペット時刻</th></tr>`;
@@ -1357,7 +1361,7 @@ function renderTabTable(){
   const sets = settingsRowsNow();
   const sBy = {}; sets.forEach(s => { sBy[s.id] = s; });
   if(!rosterRows.length){
-    tbody.innerHTML = '<tr><td colspan="16" class="none">設定タブに名前を入れると、ここに全員が並びます</td></tr>';
+    tbody.innerHTML = '<tr><td colspan="17" class="none">設定タブに名前を入れると、ここに全員が並びます</td></tr>';
     return;
   }
   rosterRows.forEach(t => {
@@ -1372,6 +1376,7 @@ function renderTabTable(){
       <td class="pet-use"><input type="checkbox" data-id="${t.id}" class="f-off" ${t.off ? "checked" : ""} title="このタブでは対象者から外します（設定タブの名簿には残ります）"></td>
       <td class="roster-name">${escapeAttr(s.name)}</td>
       <td class="pet-use"><input type="checkbox" data-id="${t.id}" class="f-use" ${t.usePet ? "checked" : ""} title="ONならペットありの秒数を使う（ペットありが空欄のときはペットなし）"></td>
+      <td class="tg-pt">${escapeAttr(s.petTime || "") || "—"}</td>
       <td><input type="text" data-id="${t.id}" class="f-grpov${t.groupOv != null ? " overridden" : ""}" list="groupDatalist" value="${t.groupOv != null ? escapeAttr(t.groupOv) : ""}" placeholder="${escapeAttr(s.group || "")}" title="このタブだけのグループ。空欄にすると設定タブの値に戻ります（グループ無しにしたいときは「なし」）"></td>
       <td><select data-id="${t.id}" class="f-site${t.siteOv ? " overridden" : ""}" title="この人の向かう先。タブの向かう先（${siteLabel(siteFor(null, tab))}）と違う所へ行く人だけ変えます">${SITES.map(x => `<option value="${x.k}"${x.k === site ? " selected" : ""}>${x.label}</option>`).join("")}</select></td>
       <td>${s.plain[site] == null ? "—" : s.plain[site]}</td>
