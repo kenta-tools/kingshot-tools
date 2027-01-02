@@ -69,8 +69,18 @@
   .tab-item.tab-drop { outline: 2px dashed var(--accent); }
   .tab-item.tab-settings{ background:#eef1f7; }
   .tab-item.tab-settings .tab-title-input{ cursor:pointer; }
-  #roster-table.settings-table{ min-width:1700px; }
-  #roster-table.settings-table input[type=number]{ min-width:54px; }
+  /* 名簿の表：ヘッダを固定（表の中でスクロール）。設定タブは横スクロールなしで画面に収める */
+  .table-scroll{ max-height:75vh; overflow:auto; }
+  #roster-table thead th{ position:sticky; top:0; z-index:2; box-shadow:inset 0 -1px 0 var(--border); }
+  #roster-table thead tr.hdr2 th{ top:var(--hdr1, 34px); }
+  #roster-table.settings-table{ min-width:780px; table-layout:fixed; width:100%; }
+  #roster-table.settings-table th, #roster-table.settings-table td{ padding:3px 2px; }
+  #roster-table.settings-table input[type=number]{ min-width:0; padding:2px 1px; text-align:center; -moz-appearance:textfield; }
+  #roster-table.settings-table input[type=number]::-webkit-inner-spin-button, #roster-table.settings-table input[type=number]::-webkit-outer-spin-button{ -webkit-appearance:none; margin:0; }
+  #roster-table.settings-table .march-pet-cell{ white-space:normal; }
+  #roster-table.settings-table .pet-reset{ padding:0; }
+  #roster-table.settings-table tr.hdr2 th{ font-size:.7rem; white-space:nowrap; letter-spacing:-.5px; }
+  #roster-table.settings-table .btn.small{ padding:2px 4px; white-space:nowrap; }
   .f-onameov.overridden,.f-osecov.overridden{ background:#fff3cd !important; border-color:#e0a800 !important; }
   .f-onameov,.f-osecov{ width:100%; min-width:80px; box-sizing:border-box; }
   .f-adjov.overridden,.f-grpov.overridden{ background:#fff3cd !important; border-color:#e0a800 !important; }
@@ -1114,25 +1124,41 @@ function petCellHtml(row, site){
   return `<input type="number" step="1" class="f-pet-site${ov ? " overridden" : ""}" data-id="${row.id}" data-site="${site}" value="${formatPetCell(row, site)}" title="${ov ? "手入力の値を使っています（↺で自動に戻す）" : "ペットLvからの自動計算です。数字を入れると、この拠点だけその値で計算します"}">${ov ? `<button type="button" class="pet-reset" data-id="${row.id}" data-site="${site}" title="自動に戻す">↺</button>` : ""}`;
 }
 
+// 設定タブの2段ヘッダ：2段目を固定する位置（1段目の高さ）。画面幅が変わって折り返しが変わったときも合わせる
+function syncHdr1(){
+  const rt = document.getElementById("roster-table");
+  const h1 = rt && rt.querySelector("thead tr");
+  if(h1) rt.style.setProperty("--hdr1", h1.getBoundingClientRect().height + "px");
+}
+window.addEventListener("resize", syncHdr1);
 function renderRoster(){
   const settings = isSettingsTab(curTab());
   const table = document.getElementById("roster-table");
   table.classList.toggle("settings-table", settings);
   if(!curTab()){ document.getElementById("roster-body").innerHTML = ""; return; }
+  if(!settings) table.querySelectorAll("colgroup").forEach(c => c.remove());
   if(settings) renderSettingsTable(); else renderTabTable();
   refreshGroupDatalist();
+  syncHdr1();
 }
 
 function renderSettingsTable(){
   const thead = document.getElementById("roster-head");
+  // 列の幅：名前とグループは同じ幅、秒数の列は狭く（横スクロールなしで画面に収める）
+  const colw = [12, 12].concat(SITES.flatMap(() => [5.6, 5.6]), [7, 7, 5]);
+  const rt = document.getElementById("roster-table");
+  rt.querySelectorAll("colgroup").forEach(c => c.remove());
+  rt.insertAdjacentHTML("afterbegin", "<colgroup>" + colw.map(w => `<col style="width:${w}%">`).join("") + "</colgroup>");
   thead.innerHTML = `
     <tr>
-      <th rowspan="2" style="min-width:110px">名前</th><th rowspan="2">グループ</th>
+      <th rowspan="2">名前</th><th rowspan="2">グループ</th>
       ${SITES.map(s => `<th colspan="2">${s.label}<br>到着秒数</th>`).join("")}
       <th rowspan="2">ペットを使った時刻<br><span style="font-weight:400;font-size:.75em">（メモ）</span></th>
       <th rowspan="2">相手がペットを使った時刻<br><span style="font-weight:400;font-size:.75em">（メモ）</span></th><th rowspan="2"></th>
     </tr>
-    <tr>${SITES.map(() => "<th>ペットなし</th><th>ペットあり</th>").join("")}</tr>`;
+    <tr class="hdr2">${SITES.map(() => "<th>ペットなし</th><th>ペットあり</th>").join("")}</tr>`;
+  const h1 = thead.querySelector("tr");
+  if(h1) rt.style.setProperty("--hdr1", h1.getBoundingClientRect().height + "px");
   const tbody = document.getElementById("roster-body");
   tbody.innerHTML = "";
   rosterRows.forEach(row => {
